@@ -1,73 +1,49 @@
+// Copyright 2026 Mason Milburn
+//
+// This file is part of the Refloat VESC package.
+//
+// Refloat VESC package is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by the
+// Free Software Foundation, either version 3 of the License, or (at your
+// option) any later version.
+//
+// Refloat VESC package is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY
+// or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for
+// more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <http://www.gnu.org/licenses/>.
+
 #pragma once
-#include "agr_geometry.h"
 
 #include <stdbool.h>
 #include <stdint.h>
 
-#define AGR_CAL_BIN_DEG 0.5f
-#define AGR_CAL_BINS 160
-#define AGR_CAL_MIN_N 5
-#define AGR_CAL_MIN_DELTA_DEG 8.0f
-#define AGR_CAL_MIN_SPAN_DEG 15.0f
-#define AGR_CAL_MAX_RESID_M 0.015f
-#define AGR_CAL_GN_ITERS 8
+#define AGR_CAL_LAGS 16
+#define AGR_CAL_LAG_STEP_MS 4.0f
+#define AGR_CAL_MIN_SPAN_DEG 6.0f
+#define AGR_CAL_MIN_R2 0.98f
+#define AGR_CAL_MIN_N 200
 
 typedef struct {
-    float sum_r_m;
-    float sum_r2_m2;
-    uint16_t n;
-} AgrCalBin;
-
-typedef struct {
-    AgrCalBin bin[AGR_CAL_BINS];
-    bool active;
-} AgrCalSweep;
-
-typedef enum {
-    AGR_CAL_OK = 0,
-    AGR_CAL_COVERAGE,
-    AGR_CAL_RESIDUAL,
-    AGR_CAL_SINGULAR,
-} AgrCalStatus;
-
-typedef struct {
-    AgrCalStatus status;
-    float mount_height_m, mount_fwd_m;
-    float mount_offset_deg;
-    float range_bias_m;
-    float rms_m;
-    float span_deg;
-    int bins_used;
-} AgrCalResult;
-
-void agr_cal_sweep_init(AgrCalSweep *s);
-void agr_cal_sweep_add(AgrCalSweep *s, float pitch_rad, float range_m);
-AgrCalResult agr_cal_fit(const AgrCalSweep *s, float mount_angle_cad, float wheel_radius_m);
-float agr_cal_model(
-    float pitch,
-    float mount_angle_rad,
-    float theta_err,
-    float h,
-    float f,
-    float b,
-    float wheel_radius_m
-);
-
-#define AGR_TAU_CANDIDATES 16
-#define AGR_TAU_STEP_MS 4.0f
-#define AGR_TRIM_LIMIT_DEG 0.5f
-#define AGR_TRIM_TAU_S 600.0f
-
-typedef struct {
-    float sse[AGR_TAU_CANDIDATES];
+    float sx, sy, sxx, sxy, syy;
     uint32_t n;
-    bool active;
-} AgrTauScan;
+} AgrCalAccum;
 
-void agr_tau_init(AgrTauScan *t);
-void agr_tau_feed(
-    AgrTauScan *t, const AgrPitchRing *ring, const AgrGeometry *geo, float range_m, float tick_hz
-);
-float agr_tau_result(const AgrTauScan *t);
+typedef struct {
+    AgrCalAccum acc[AGR_CAL_LAGS];   // one per candidate lag
+    float sum_acc;                    // running sum of (r_F + r_R)
+    uint32_t sum_n;
+    float pitch_min_deg, pitch_max_deg;
+} AgrCalState;
 
-float agr_trim_update(float trim_deg, float g_cmd_deg, float fade, bool moving, float dt);
+typedef struct {
+    bool accepted;
+    float zero_m, gain_deg_per_m, lag_ms, sum_ref_m, r2, span_deg;
+} AgrCalFit;
+
+void agr_cal_init(AgrCalState *s);
+void agr_cal_feed(
+    AgrCalState *s, const float *pitch_hist_deg, float diff_m, float sum_m);
+AgrCalFit agr_cal_solve(const AgrCalState *s);

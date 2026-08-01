@@ -8,7 +8,6 @@ CORE_SRC += ../src/agr_profile.c
 CORE_SRC += ../src/agr_control.c
 CORE_SRC += ../src/filters/ema.c
 CORE_SRC += ../src/agr_cal_core.c
-CORE_SRC += ../src/agr.c
 CORE_SRC += ../src/conf/buffer.c
 CORE_SRC += host_compat/host_stubs.c
 TESTS := $(patsubst %.c,%,$(wildcard test_*.c))

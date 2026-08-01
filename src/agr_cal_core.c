@@ -1,251 +1,91 @@
-#include "agr_cal_core.h"
+// Copyright 2026 Mason Milburn
+//
+// This file is part of the Refloat VESC package.
+//
+// Refloat VESC package is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by the
+// Free Software Foundation, either version 3 of the License, or (at your
+// option) any later version.
+//
+// Refloat VESC package is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY
+// or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for
+// more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <http://www.gnu.org/licenses/>.
 
-#include "agr_math.h"
+#include "agr_cal_core.h"
 
 #include <math.h>
 
-void agr_cal_sweep_init(AgrCalSweep *s) {
-    for (int i = 0; i < AGR_CAL_BINS; i++) {
-        s->bin[i].sum_r_m = 0.0f;
-        s->bin[i].sum_r2_m2 = 0.0f;
-        s->bin[i].n = 0;
-    }
-    s->active = false;
+void agr_cal_init(AgrCalState *s) {
+    *s = (AgrCalState){0};
+    s->pitch_min_deg = 1e9f;
+    s->pitch_max_deg = -1e9f;
 }
 
-void agr_cal_sweep_add(AgrCalSweep *s, float pitch_rad, float range_m) {
-    float pd = pitch_rad * AGR_RAD2DEG;
-    int i = (int) ((pd + 40.0f) / AGR_CAL_BIN_DEG);
-    if (i < 0 || i >= AGR_CAL_BINS || range_m <= 0.0f) {
-        return;
-    }
-    if (s->bin[i].n < 65535) {
-        s->bin[i].sum_r_m += range_m;
-        s->bin[i].sum_r2_m2 += range_m * range_m;
-        s->bin[i].n++;
-    }
-}
-
-static float bin_pitch_rad(int i) {
-    return (-40.0f + ((float) i + 0.5f) * AGR_CAL_BIN_DEG) * AGR_DEG2RAD;
-}
-
-static bool bin_usable(const AgrCalSweep *s, int i, float mount_angle_cad) {
-    return s->bin[i].n >= AGR_CAL_MIN_N &&
-        (mount_angle_cad - bin_pitch_rad(i)) * AGR_RAD2DEG >= AGR_CAL_MIN_DELTA_DEG;
-}
-
-float agr_cal_model(
-    float pitch,
-    float mount_angle_rad,
-    float theta_err,
-    float h,
-    float f,
-    float b,
-    float wheel_radius_m
+void agr_cal_feed(
+    AgrCalState *s, const float *pitch_hist_deg, float diff_m, float sum_m
 ) {
-    float delta = mount_angle_rad + theta_err - pitch;
-    float a = h - wheel_radius_m;
-    float zs = wheel_radius_m + f * sinf(pitch) + a * cosf(pitch);
-    return zs / sinf(delta) + b;
+    for (int k = 0; k < AGR_CAL_LAGS; k++) {
+        AgrCalAccum *a = &s->acc[k];
+        float x = pitch_hist_deg[k];
+        a->sx += x;
+        a->sy += diff_m;
+        a->sxx += x * x;
+        a->sxy += x * diff_m;
+        a->syy += diff_m * diff_m;
+        a->n++;
+    }
+    s->sum_acc += sum_m;
+    s->sum_n++;
+    float now = pitch_hist_deg[0];
+    if (now < s->pitch_min_deg) {
+        s->pitch_min_deg = now;
+    }
+    if (now > s->pitch_max_deg) {
+        s->pitch_max_deg = now;
+    }
 }
 
-static bool solve4(float A[4][4], float y[4], float x[4]) {
-    int idx[4] = {0, 1, 2, 3};
-    for (int c = 0; c < 4; c++) {
-        int piv = c;
-        for (int r = c + 1; r < 4; r++) {
-            if (fabsf(A[idx[r]][c]) > fabsf(A[idx[piv]][c])) {
-                piv = r;
-            }
-        }
-        int tmp = idx[c];
-        idx[c] = idx[piv];
-        idx[piv] = tmp;
-        if (fabsf(A[idx[c]][c]) < 1e-9f) {
-            return false;
-        }
-        for (int r = c + 1; r < 4; r++) {
-            float m = A[idx[r]][c] / A[idx[c]][c];
-            for (int k = c; k < 4; k++) {
-                A[idx[r]][k] -= m * A[idx[c]][k];
-            }
-            y[idx[r]] -= m * y[idx[c]];
-        }
+static bool accum_fit(const AgrCalAccum *a, float *slope, float *icept, float *r2) {
+    float n = (float) a->n;
+    float den = n * a->sxx - a->sx * a->sx;
+    float dy = n * a->syy - a->sy * a->sy;
+    if (a->n < AGR_CAL_MIN_N || den <= 0.0f || dy <= 0.0f) {
+        return false;
     }
-    for (int c = 3; c >= 0; c--) {
-        float acc = y[idx[c]];
-        for (int k = c + 1; k < 4; k++) {
-            acc -= A[idx[c]][k] * x[k];
-        }
-        x[c] = acc / A[idx[c]][c];
-    }
+    float num = n * a->sxy - a->sx * a->sy;
+    *slope = num / den;
+    *icept = (a->sy - *slope * a->sx) / n;
+    *r2 = (num * num) / (den * dy);
     return true;
 }
 
-AgrCalResult agr_cal_fit(const AgrCalSweep *s, float mount_angle_cad, float wheel_radius_m) {
-    AgrCalResult res = {
-        .status = AGR_CAL_SINGULAR, .rms_m = 0.0f, .span_deg = 0.0f, .bins_used = 0
-    };
-    float p_min = 1e9f, p_max = -1e9f;
-    int used = 0;
-    for (int i = 0; i < AGR_CAL_BINS; i++) {
-        if (!bin_usable(s, i, mount_angle_cad)) {
-            continue;
-        }
-        float p = bin_pitch_rad(i);
-        used++;
-        if (p < p_min) {
-            p_min = p;
-        }
-        if (p > p_max) {
-            p_max = p;
+AgrCalFit agr_cal_solve(const AgrCalState *s) {
+    AgrCalFit f = {0};
+    int best = -1;
+    float best_r2 = 0.0f, best_slope = 0.0f, best_icept = 0.0f;
+    for (int k = 0; k < AGR_CAL_LAGS; k++) {
+        float slope, icept, r2;
+        if (accum_fit(&s->acc[k], &slope, &icept, &r2) && r2 > best_r2) {
+            best = k;
+            best_r2 = r2;
+            best_slope = slope;
+            best_icept = icept;
         }
     }
-    res.bins_used = used;
-    res.span_deg = used > 0 ? (p_max - p_min) * AGR_RAD2DEG : 0.0f;
-    if (used < 10 || res.span_deg < AGR_CAL_MIN_SPAN_DEG) {
-        res.status = AGR_CAL_COVERAGE;
-        return res;
+    f.span_deg = s->pitch_max_deg - s->pitch_min_deg;
+    if (best < 0 || best_slope == 0.0f) {
+        return f;
     }
-    float prm[4] = {0.175f, 0.35f, 0.0f, 0.0f};
-    const float eps[4] = {1e-4f, 1e-4f, 1e-5f, 1e-4f};
-    for (int iter = 0; iter < AGR_CAL_GN_ITERS; iter++) {
-        float JtJ[4][4] = {{0}};
-        float Jtr[4] = {0};
-        for (int i = 0; i < AGR_CAL_BINS; i++) {
-            if (!bin_usable(s, i, mount_angle_cad)) {
-                continue;
-            }
-            float p = bin_pitch_rad(i);
-            float w = (float) s->bin[i].n;
-            float r_meas = s->bin[i].sum_r_m / w;
-            float pred =
-                agr_cal_model(p, mount_angle_cad, prm[2], prm[0], prm[1], prm[3], wheel_radius_m);
-            float resid = r_meas - pred;
-            float J[4];
-            for (int k = 0; k < 4; k++) {
-                float lo[4], hi[4];
-                for (int m = 0; m < 4; m++) {
-                    lo[m] = prm[m];
-                    hi[m] = prm[m];
-                }
-                lo[k] -= eps[k];
-                hi[k] += eps[k];
-                float f_lo =
-                    agr_cal_model(p, mount_angle_cad, lo[2], lo[0], lo[1], lo[3], wheel_radius_m);
-                float f_hi =
-                    agr_cal_model(p, mount_angle_cad, hi[2], hi[0], hi[1], hi[3], wheel_radius_m);
-                J[k] = (f_hi - f_lo) / (2.0f * eps[k]);
-            }
-            for (int a = 0; a < 4; a++) {
-                for (int c = 0; c < 4; c++) {
-                    JtJ[a][c] += w * J[a] * J[c];
-                }
-                Jtr[a] += w * J[a] * resid;
-            }
-        }
-        float d[4];
-        for (int k = 0; k < 4; k++) {
-            if (JtJ[k][k] <= 0.0f) {
-                res.status = AGR_CAL_SINGULAR;
-                return res;
-            }
-            d[k] = sqrtf(JtJ[k][k]);
-        }
-        for (int a = 0; a < 4; a++) {
-            for (int c = 0; c < 4; c++) {
-                JtJ[a][c] /= d[a] * d[c];
-            }
-            Jtr[a] /= d[a];
-        }
-        for (int k = 0; k < 4; k++) {
-            JtJ[k][k] *= 1.001f;
-        }
-        float step[4];
-        if (!solve4(JtJ, Jtr, step)) {
-            res.status = AGR_CAL_SINGULAR;
-            return res;
-        }
-        for (int k = 0; k < 4; k++) {
-            prm[k] += step[k] / d[k];
-        }
-    }
-    float sse = 0.0f, wsum = 0.0f;
-    for (int i = 0; i < AGR_CAL_BINS; i++) {
-        if (!bin_usable(s, i, mount_angle_cad)) {
-            continue;
-        }
-        float p = bin_pitch_rad(i);
-        float w = (float) s->bin[i].n;
-        float r = s->bin[i].sum_r_m / w -
-            agr_cal_model(p, mount_angle_cad, prm[2], prm[0], prm[1], prm[3], wheel_radius_m);
-        sse += w * r * r;
-        wsum += w;
-    }
-    res.rms_m = sqrtf(sse / wsum);
-    res.mount_height_m = prm[0];
-    res.mount_fwd_m = prm[1];
-    res.mount_offset_deg = prm[2] * AGR_RAD2DEG;
-    res.range_bias_m = prm[3];
-    res.status = res.rms_m <= AGR_CAL_MAX_RESID_M ? AGR_CAL_OK : AGR_CAL_RESIDUAL;
-    return res;
-}
-
-void agr_tau_init(AgrTauScan *t) {
-    for (int i = 0; i < AGR_TAU_CANDIDATES; i++) {
-        t->sse[i] = 0.0f;
-    }
-    t->n = 0;
-    t->active = false;
-}
-
-void agr_tau_feed(
-    AgrTauScan *t, const AgrPitchRing *ring, const AgrGeometry *geo, float range_m, float tick_hz
-) {
-    for (int i = 0; i < AGR_TAU_CANDIDATES; i++) {
-        float lag_ticks = (float) i * AGR_TAU_STEP_MS * tick_hz / 1000.0f;
-        float p = agr_pitch_ring_at(ring, lag_ticks);
-        float pred = agr_cal_model(
-            p,
-            geo->mount_angle_rad,
-            geo->mount_offset_rad,
-            geo->mount_height_m,
-            geo->mount_fwd_m,
-            geo->range_bias_m,
-            geo->wheel_radius_m
-        );
-        float r = range_m - pred;
-        t->sse[i] += r * r;
-    }
-    t->n++;
-}
-
-float agr_tau_result(const AgrTauScan *t) {
-    if (t->n < 500) {
-        return -1.0f;
-    }
-    int best = 0;
-    for (int i = 1; i < AGR_TAU_CANDIDATES; i++) {
-        if (t->sse[i] < t->sse[best]) {
-            best = i;
-        }
-    }
-    float ms = (float) best * AGR_TAU_STEP_MS;
-    if (best > 0 && best < AGR_TAU_CANDIDATES - 1) {
-        float y0 = t->sse[best - 1], y1 = t->sse[best], y2 = t->sse[best + 1];
-        float denom = y0 - 2.0f * y1 + y2;
-        if (denom > 1e-12f) {
-            ms += 0.5f * (y0 - y2) / denom * AGR_TAU_STEP_MS;
-        }
-    }
-    return ms;
-}
-
-float agr_trim_update(float trim_deg, float g_cmd_deg, float fade, bool moving, float dt) {
-    if (fade < 0.99f || !moving) {
-        return trim_deg;
-    }
-    trim_deg += g_cmd_deg * dt / AGR_TRIM_TAU_S;
-    return agr_clampf(trim_deg, -AGR_TRIM_LIMIT_DEG, AGR_TRIM_LIMIT_DEG);
+    f.r2 = best_r2;
+    f.lag_ms = (float) best * AGR_CAL_LAG_STEP_MS;
+    f.gain_deg_per_m = 1.0f / best_slope;
+    f.zero_m = best_icept;
+    f.sum_ref_m = s->sum_n > 0 ? s->sum_acc / (float) s->sum_n : 0.0f;
+    f.accepted =
+        best_r2 >= AGR_CAL_MIN_R2 && f.span_deg >= AGR_CAL_MIN_SPAN_DEG && s->sum_n > 0;
+    return f;
 }
