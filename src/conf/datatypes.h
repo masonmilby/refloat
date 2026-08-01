@@ -319,8 +319,8 @@ typedef struct {
     float agr_clamp_up;
     float agr_clamp_down;
     float agr_slew;
-    float agr_floor_cm;
-    float agr_band_cm;
+    float agr_clear_min_front_cm;
+    float agr_clear_min_rear_cm;
     float agr_cal_zero_mm;
     float agr_cal_gain;
     float agr_cal_sum_ref_mm;

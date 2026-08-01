@@ -54,7 +54,8 @@ int main(void) {
     cfg.agr_clamp_up = 8.0f;
     cfg.agr_clamp_down = 8.0f;
     cfg.agr_slew = 100.0f;  // wide open so the filter is what's measured
-    cfg.agr_floor_cm = 0.0f;  // floor off for the tracking checks
+    cfg.agr_clear_min_front_cm = 0.0f;  // ratchet off for the tracking checks
+    cfg.agr_clear_min_rear_cm = 0.0f;
     cfg.agr_cal_zero_mm = 0.0f;
     cfg.agr_cal_gain = 8.5f;
     cfg.agr_cal_sum_ref_mm = 1080.0f;
@@ -137,8 +138,8 @@ int main(void) {
 
     // beam-above-ground uses the LAGGED pitch, not the static mount angle: an
     // established front beam must go insane once an extreme, settled deck pitch
-    // pulls its effective depression (theta_f − pitch) below the 2° floor, even
-    // though the static 17° mount angle alone would still read as sane.
+    // pulls its effective depression (theta_f − pitch) below the 2° minimum,
+    // even though the static 17° mount angle alone would still read as sane.
     {
         AGR h;
         agr_init(&h);
@@ -173,17 +174,18 @@ int main(void) {
     CHECK(((uint32_t) a.gates_f & 2u) == 0u);
     CHECK(fabsf(a.setpoint) < 0.2f);
 
-    // floor bites where tracking cannot: trust down (front link lost, γ_f unwound to ~0)
-    // while the rear beam watches the tail close on ground. Last pair (540, 220):
-    // q̂ = (0.540−0.220)·8.5 = 2.72°; c_r = 0.220·sin(17° + 2.72°) ≈ 0.074 m < floor 0.08
-    // → ceiling = 8·(0.074−0.080)/0.08 ≈ −0.58°: active push with zero tracking demand.
-    cfg.agr_floor_cm = 8.0f;
-    cfg.agr_band_cm = 8.0f;
+    // the ratchet holds/retreats where tracking cannot: trust down (front link
+    // lost, γ_f unwound to ~0) while the rear beam watches the tail close on
+    // ground. Last pair (540, 220): q̂ = (0.540−0.220)·8.5 = 2.72°;
+    // c_r = 0.220·sin(17° + 2.72°) ≈ 0.074 m, strictly below the 8 cm minimum —
+    // the rear end retreats one slew step every tick regardless of tracking.
+    cfg.agr_clear_min_front_cm = 8.0f;
+    cfg.agr_clear_min_rear_cm = 8.0f;
     agr_configure(&a, &cfg, 500.0f);
     restore_time();
 
     // post-engage, single-sided window: a fresh engage with only the front frame
-    // landed must not have the floor read the still-NaN rear range as "beam on
+    // landed must not have the ratchet read the still-NaN rear range as "beam on
     // the ground" and slam a single-tick step — it must stay near 0.
     {
         AGR b;
@@ -200,30 +202,30 @@ int main(void) {
         advance_distance(0.01f);
         agr_update(&a, &motor, &imu, &tm, 0.002f);
     }
-    for (int i = 0; i < 4000; i++) {  // front dies; tracking unwinds; floor holds
+    for (int i = 0; i < 4000; i++) {  // front dies; tracking unwinds; rear retreats every tick
         feed(&a, 1, 220, (uint8_t) i);
         advance_time_past_timeout();
         advance_distance(0.01f);
         agr_update(&a, &motor, &imu, &tm, 0.002f);
     }
-    CHECK(a.setpoint < -0.4f);  // without the floor stage this ends ≈ 0
+    CHECK(a.setpoint == -8.0f);  // saturated at the down clamp — retreat never stops on its own
 
-    // rear now dies too: a lost beam removes ITS end's floor protection — the
-    // held push must release toward the corridor-free value at slew rate,
-    // not hold −0.58 forever off a frozen clearance.
+    // rear now dies too: a lost beam removes ITS end's ratchet entirely — the
+    // forced retreat releases, and tracking (settled near 0, untrusted) takes
+    // the setpoint back at the same slew rate.
     for (int i = 0; i < 4000; i++) {
         advance_time_past_timeout();
         advance_distance(0.01f);
         agr_update(&a, &motor, &imu, &tm, 0.002f);
     }
     CHECK(((uint32_t) a.gates_f & 2u) == 0u);
-    CHECK(a.setpoint > -0.2f);
+    CHECK(fabsf(a.setpoint) < 0.2f);
 
     // blind-but-linked beam: a beam that stops validating must release the
-    // floor's hold even while its link stays up — a frozen-but-still-linked
-    // range must not keep reading as an active reason to push. Front is already
+    // ratchet even while its link stays up — a frozen-but-still-linked range
+    // must not keep reading as an active reason to retreat. Front is already
     // dead (link down, from above); now rear goes sentinel-only without ever
-    // losing link, isolating the fix from the link-loss case just proved.
+    // losing link, isolating this from the link-loss case just proved.
     {
         AGR k;
         agr_init(&k);
@@ -235,13 +237,13 @@ int main(void) {
             advance_distance(0.01f);
             agr_update(&k, &motor, &imu, &tm, 0.002f);
         }
-        for (int i = 0; i < 4000; i++) {  // front dies; tracking unwinds; floor holds on rear alone
+        for (int i = 0; i < 4000; i++) {  // front dies; tracking unwinds; rear retreats alone
             feed(&k, 1, 220, (uint8_t) i);
             advance_time_past_timeout();
             advance_distance(0.01f);
             agr_update(&k, &motor, &imu, &tm, 0.002f);
         }
-        CHECK(k.setpoint < -0.4f);  // floor push established, purely off c_r
+        CHECK(k.setpoint == -8.0f);  // saturated, purely off c_r
 
         for (int i = 0; i < 300; i++) {  // rear now sentinel-only; link stays up throughout
             feed(&k, 1, AGR_NO_RETURN, (uint8_t) i);
@@ -250,7 +252,7 @@ int main(void) {
         }
         CHECK(((uint32_t) k.gates_f & 2u) != 0u);  // link_r is still up (never timed out)
         CHECK(((uint32_t) k.gates_f & 8u) == 0u);  // valid_r has collapsed
-        CHECK(k.setpoint > -0.2f);  // the push releases toward corridor-free at slew rate
+        CHECK(fabsf(k.setpoint) < 0.2f);  // the ratchet releases; tracking recovers at slew rate
     }
 
     // signed link-age guard: a frame stamped newer than "now" (rx race between
@@ -311,18 +313,6 @@ int main(void) {
         CHECK(fabsf(f.cal.theta_r_rad - 17.0f * AGR_DEG2RAD) < 1e-6f);
     }
 
-    // band has one landing left for a zero config value: 1 cm, not 0 — a zero
-    // band was an undocumented second way to disable the floor stage (division
-    // by band_m in agr_floor_bounds); agr_floor_cm is the floor's only disable.
-    {
-        AGR n;
-        RefloatConfig band_cfg = cfg;
-        band_cfg.agr_band_cm = 0.0f;
-        agr_init(&n);
-        agr_configure(&n, &band_cfg, 500.0f);
-        CHECK(n.tuning.band_m == 0.01f);
-    }
-
     // gain <= 0 means uncalibrated: sum_ref must land at 0 alongside it so the
     // pair gate refuses trust even when sum_ref was independently configured to
     // a plausible flat-floor value (PROBE1: gain=0, sum_ref=1080mm, nonzero
@@ -332,7 +322,8 @@ int main(void) {
         RefloatConfig probe_cfg = cfg;
         probe_cfg.agr_cal_gain = 0.0f;
         probe_cfg.agr_cal_sum_ref_mm = 1080.0f;
-        probe_cfg.agr_floor_cm = 0.0f;  // isolate the chord/trust path from the floor
+        probe_cfg.agr_clear_min_front_cm = 0.0f;  // isolate the chord/trust path from the ratchet
+        probe_cfg.agr_clear_min_rear_cm = 0.0f;
         agr_init(&p);
         agr_configure(&p, &probe_cfg, 500.0f);
         CHECK(p.cal.sum_ref_m == 0.0f);

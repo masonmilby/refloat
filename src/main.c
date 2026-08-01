@@ -1468,7 +1468,8 @@ static void cmd_handtest(Data *d, unsigned char *cfg) {
         d->float_conf.atr_strength_up = 0;
         d->float_conf.atr_strength_down = 0;
         d->float_conf.agr_strength = 0;
-        d->float_conf.agr_floor_cm = 0;
+        d->float_conf.agr_clear_min_front_cm = 0;
+        d->float_conf.agr_clear_min_rear_cm = 0;
         d->float_conf.turntilt_strength = 0;
         d->float_conf.tiltback_constant = 0;
         d->float_conf.tiltback_variable = 0;
@@ -1691,8 +1692,8 @@ static void cmd_tune_defaults(Data *d) {
     d->float_conf.agr_clamp_up = CFG_DFLT_AGR_CLAMP_UP;
     d->float_conf.agr_clamp_down = CFG_DFLT_AGR_CLAMP_DOWN;
     d->float_conf.agr_slew = CFG_DFLT_AGR_SLEW;
-    d->float_conf.agr_floor_cm = CFG_DFLT_AGR_FLOOR_CM;
-    d->float_conf.agr_band_cm = CFG_DFLT_AGR_BAND_CM;
+    d->float_conf.agr_clear_min_front_cm = CFG_DFLT_AGR_CLEAR_MIN_FRONT_CM;
+    d->float_conf.agr_clear_min_rear_cm = CFG_DFLT_AGR_CLEAR_MIN_REAR_CM;
     d->float_conf.agr_cal_zero_mm = CFG_DFLT_AGR_CAL_ZERO_MM;
     d->float_conf.agr_cal_gain = CFG_DFLT_AGR_CAL_GAIN;
     d->float_conf.agr_cal_sum_ref_mm = CFG_DFLT_AGR_CAL_SUM_REF_MM;
@@ -1931,7 +1932,8 @@ static void cmd_flywheel_toggle(Data *d, unsigned char *cfg, int len) {
     d->float_conf.atr_strength_up = 0;
     d->float_conf.atr_strength_down = 0;
     d->float_conf.agr_strength = 0;
-    d->float_conf.agr_floor_cm = 0;
+    d->float_conf.agr_clear_min_front_cm = 0;
+    d->float_conf.agr_clear_min_rear_cm = 0;
     d->float_conf.turntilt_strength = 0;
     d->float_conf.tiltback_constant = 0;
     d->float_conf.tiltback_variable = 0;

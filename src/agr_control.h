@@ -8,7 +8,7 @@ typedef struct {
     float deadzone_deg;
     float clamp_up_deg, clamp_down_deg;
     float slew_deg_s;
-    float floor_m, band_m;
+    float clear_min_f_m, clear_min_r_m;
 } AgrTuning;
 
 #define AGR_VALID_WINDOW 64
@@ -36,21 +36,16 @@ float agr_sfilt_update(
 );
 float agr_deadzone_deg(float x_deg, float dz_deg);
 
-typedef struct {
-    float lo_deg, hi_deg;
-} AgrFloorBounds;
-
-AgrFloorBounds agr_floor_bounds(
+float agr_ratchet_apply(
+    float sp_cmd,
+    float sp_prev,
     float c_f_m,
     float c_r_m,
     bool have_f,
     bool have_r,
-    float floor_m,
-    float band_m,
-    float clamp_up_deg,
-    float clamp_down_deg
+    const AgrTuning *t,
+    float slew_step_deg
 );
-float agr_floor_apply(float sp_deg, AgrFloorBounds b);
 
 void agr_ptrust_init(AgrPairTrust *t);
 void agr_ptrust_sample(AgrPairTrust *t, bool front, bool valid);

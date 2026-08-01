@@ -61,8 +61,8 @@ void agr_init(AGR *agr) {
 void agr_reset(AGR *agr) {
     agr_ptrust_init(&agr->trust);
     agr_sfilt_init(&agr->sfilt);
-    // NaN, not 0 — a range of 0 reads as "beam touching the ground" and the floor
-    // stage would command an active push before either side has ever reported.
+    // NaN, not 0 — a range of 0 reads as "beam touching the ground" and the
+    // ratchet would enforce against it before either side has ever reported.
     agr->r_f_m = NAN;
     agr->r_r_m = NAN;
     agr->q_deg = 0.0f;
@@ -94,22 +94,23 @@ void agr_configure(AGR *agr, const RefloatConfig *config, float frequency) {
     float slew = config->agr_slew;
     agr->tuning.slew_deg_s = slew > 1.0f ? (slew < 30.0f ? slew : 30.0f) : 1.0f;
 
-    float floor_cm = config->agr_floor_cm;
-    floor_cm = floor_cm > 0.0f ? (floor_cm < 30.0f ? floor_cm : 30.0f) : 0.0f;
-    agr->tuning.floor_m = floor_cm * 0.01f;
+    // each end's minimum disables only that end (0 = the ratchet never holds or
+    // retreats off this side) — the two are independent, board-fixed, and a
+    // front-0-rear-enforced (or vice versa) split is a supported asymmetric case.
+    float clear_min_f_cm = config->agr_clear_min_front_cm;
+    clear_min_f_cm =
+        clear_min_f_cm > 0.0f ? (clear_min_f_cm < 30.0f ? clear_min_f_cm : 30.0f) : 0.0f;
+    agr->tuning.clear_min_f_m = clear_min_f_cm * 0.01f;
 
-    // a zero band was an undocumented second way to bypass the floor stage
-    // (agr_floor_bounds divides by it); agr_floor_cm is the floor's one disable,
-    // so band lands at the same 1 cm minimum whether configured too low or NaN.
-    float band_cm = config->agr_band_cm;
-    float band_cm_c =
-        isfinite(band_cm) ? (band_cm > 1.0f ? (band_cm < 30.0f ? band_cm : 30.0f) : 1.0f) : 1.0f;
-    agr->tuning.band_m = band_cm_c * 0.01f;
+    float clear_min_r_cm = config->agr_clear_min_rear_cm;
+    clear_min_r_cm =
+        clear_min_r_cm > 0.0f ? (clear_min_r_cm < 30.0f ? clear_min_r_cm : 30.0f) : 0.0f;
+    agr->tuning.clear_min_r_m = clear_min_r_cm * 0.01f;
 
     // cal/geometry params land inert on NaN, not at a clamp boundary — a boundary
     // is itself an active (wrong) value here, not a safe default. Gain/sum_ref
     // land at 0: the pair gate then refuses trust and tracking stays dark while
-    // the floor (driven by clearance, not q̂) keeps working — the intended
+    // the ratchet (driven by clearance, not q̂) keeps working — the intended
     // degraded state, not a crash.
     float zero_mm = config->agr_cal_zero_mm;
     float zero_mm_c = isfinite(zero_mm)
@@ -299,7 +300,7 @@ void agr_update(AGR *agr, const MotorData *motor, const IMU *imu, const Time *ti
     // a side "has" clearance only while it holds a finite range, its link is up,
     // AND its own valid gate is up — a blind-but-linked beam holds its last sane
     // range forever, and that frozen range must not keep reading as an active
-    // reason to hold the floor's push.
+    // reason to enforce the ratchet.
     bool have_f = isfinite(agr->r_f_m) && link_f && agr->trust.valid_f_ok;
     bool have_r = isfinite(agr->r_r_m) && link_r && agr->trust.valid_r_ok;
 
@@ -314,19 +315,13 @@ void agr_update(AGR *agr, const MotorData *motor, const IMU *imu, const Time *ti
         ? (raw < agr->tuning.clamp_up_deg ? raw : agr->tuning.clamp_up_deg)
         : -agr->tuning.clamp_down_deg;
 
-    agr_slewf(&agr->setpoint, raw, agr->tuning.slew_deg_s * dt);
+    float sp_prev = agr->setpoint;
+    float slew_step_deg = agr->tuning.slew_deg_s * dt;
+    agr_slewf(&agr->setpoint, raw, slew_step_deg);
 
-    AgrFloorBounds bounds = agr_floor_bounds(
-        agr->c_f_m,
-        agr->c_r_m,
-        have_f,
-        have_r,
-        agr->tuning.floor_m,
-        agr->tuning.band_m,
-        agr->tuning.clamp_up_deg,
-        agr->tuning.clamp_down_deg
+    agr->setpoint = agr_ratchet_apply(
+        agr->setpoint, sp_prev, agr->c_f_m, agr->c_r_m, have_f, have_r, &agr->tuning, slew_step_deg
     );
-    agr->setpoint = agr_floor_apply(agr->setpoint, bounds);
 
     agr->gates_f = (float) ((agr->trust.link_f_ok ? 1 : 0) | (agr->trust.link_r_ok ? 2 : 0) |
                             (agr->trust.valid_f_ok ? 4 : 0) | (agr->trust.valid_r_ok ? 8 : 0) |

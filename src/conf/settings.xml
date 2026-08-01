@@ -2590,12 +2590,12 @@ p, li { white-space: pre-wrap; }
             <suffix> °/s</suffix>
             <vTx>7</vTx>
         </agr_slew>
-        <agr_floor_cm>
-            <longName>AGR Floor Height</longName>
+        <agr_clear_min_front_cm>
+            <longName>AGR Clearance Min Front</longName>
             <type>1</type>
             <transmittable>1</transmittable>
-            <description>Clearance floor height (cm). 0 bypasses the clearance stage.</description>
-            <cDefine>CFG_DFLT_AGR_FLOOR_CM</cDefine>
+            <description>Minimum front clearance (cm) before the ratchet holds or retreats. 0 disables the front end. Set 2-3 cm above the physically required clearance for reaction latency.</description>
+            <cDefine>CFG_DFLT_AGR_CLEAR_MIN_FRONT_CM</cDefine>
             <editorDecimalsDouble>1</editorDecimalsDouble>
             <editorScale>1</editorScale>
             <editAsPercentage>0</editAsPercentage>
@@ -2607,25 +2607,25 @@ p, li { white-space: pre-wrap; }
             <vTxDoubleScale>100</vTxDoubleScale>
             <suffix> cm</suffix>
             <vTx>7</vTx>
-        </agr_floor_cm>
-        <agr_band_cm>
-            <longName>AGR Floor Band</longName>
+        </agr_clear_min_front_cm>
+        <agr_clear_min_rear_cm>
+            <longName>AGR Clearance Min Rear</longName>
             <type>1</type>
             <transmittable>1</transmittable>
-            <description>Clearance floor transition band above the floor height (cm). Minimum 1 — agr_floor_cm alone disables the floor.</description>
-            <cDefine>CFG_DFLT_AGR_BAND_CM</cDefine>
+            <description>Minimum rear clearance (cm) before the ratchet holds or retreats. 0 disables the rear end. Set 2-3 cm above the physically required clearance for reaction latency.</description>
+            <cDefine>CFG_DFLT_AGR_CLEAR_MIN_REAR_CM</cDefine>
             <editorDecimalsDouble>1</editorDecimalsDouble>
             <editorScale>1</editorScale>
             <editAsPercentage>0</editAsPercentage>
             <maxDouble>30</maxDouble>
-            <minDouble>1</minDouble>
+            <minDouble>0</minDouble>
             <showDisplay>0</showDisplay>
             <stepDouble>0.5</stepDouble>
-            <valDouble>5</valDouble>
+            <valDouble>0</valDouble>
             <vTxDoubleScale>100</vTxDoubleScale>
             <suffix> cm</suffix>
             <vTx>7</vTx>
-        </agr_band_cm>
+        </agr_clear_min_rear_cm>
         <agr_cal_zero_mm>
             <longName>AGR Cal Zero Offset</longName>
             <type>1</type>
@@ -4481,8 +4481,8 @@ p, li { white-space: pre-wrap; }
         <ser>agr_clamp_up</ser>
         <ser>agr_clamp_down</ser>
         <ser>agr_slew</ser>
-        <ser>agr_floor_cm</ser>
-        <ser>agr_band_cm</ser>
+        <ser>agr_clear_min_front_cm</ser>
+        <ser>agr_clear_min_rear_cm</ser>
         <ser>agr_cal_zero_mm</ser>
         <ser>agr_cal_gain</ser>
         <ser>agr_cal_sum_ref_mm</ser>
@@ -4585,9 +4585,9 @@ p, li { white-space: pre-wrap; }
                     <param>agr_clamp_up</param>
                     <param>agr_clamp_down</param>
                     <param>agr_slew</param>
-                    <param>::sep::Floor</param>
-                    <param>agr_floor_cm</param>
-                    <param>agr_band_cm</param>
+                    <param>::sep::Ratchet</param>
+                    <param>agr_clear_min_front_cm</param>
+                    <param>agr_clear_min_rear_cm</param>
                     <param>::sep::Calibration</param>
                     <param>agr_cal_zero_mm</param>
                     <param>agr_cal_gain</param>
