@@ -45,6 +45,13 @@ float agr_sfilt_update(
     AgrSpatialFilter *f, float gamma_deg, float ds_m, float trust01, float filter_m);
 float agr_deadzone_deg(float x_deg, float dz_deg);
 
+typedef struct { float lo_deg, hi_deg; } AgrFloorBounds;
+
+AgrFloorBounds agr_floor_bounds(
+    float c_f_m, float c_r_m, float floor_m, float band_m,
+    float clamp_up_deg, float clamp_down_deg);
+float agr_floor_apply(float sp_deg, AgrFloorBounds b);
+
 void agr_trust_init(AgrTrust *t);
 void agr_trust_sample(AgrTrust *t, bool valid);
 void agr_trust_update(

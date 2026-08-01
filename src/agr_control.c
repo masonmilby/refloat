@@ -136,3 +136,31 @@ float agr_deadzone_deg(float x_deg, float dz_deg) {
     }
     return x_deg > 0.0f ? mag : -mag;
 }
+
+static float floor_saturate(float v, float clamp_up_deg, float clamp_down_deg) {
+    return v > -clamp_down_deg ? (v < clamp_up_deg ? v : clamp_up_deg) : -clamp_down_deg;
+}
+
+AgrFloorBounds agr_floor_bounds(
+    float c_f_m, float c_r_m, float floor_m, float band_m,
+    float clamp_up_deg, float clamp_down_deg
+) {
+    AgrFloorBounds b = {.lo_deg = -clamp_down_deg, .hi_deg = clamp_up_deg};
+    if (floor_m <= 0.0f || band_m <= 0.0f) {
+        return b;
+    }
+    b.hi_deg = floor_saturate(
+        clamp_up_deg * (c_r_m - floor_m) / band_m, clamp_up_deg, clamp_down_deg
+    );
+    b.lo_deg = floor_saturate(
+        -clamp_down_deg * (c_f_m - floor_m) / band_m, clamp_up_deg, clamp_down_deg
+    );
+    return b;
+}
+
+float agr_floor_apply(float sp_deg, AgrFloorBounds b) {
+    if (b.lo_deg > b.hi_deg) {
+        return (b.lo_deg + b.hi_deg) * 0.5f;
+    }
+    return sp_deg > b.lo_deg ? (sp_deg < b.hi_deg ? sp_deg : b.hi_deg) : b.lo_deg;
+}
