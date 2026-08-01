@@ -22,7 +22,6 @@
 #include "vesc_c_if.h"
 
 #include "agr.h"
-#include "agr_math.h"
 #include "atr.h"
 #include "bms.h"
 #include "booster.h"
@@ -98,7 +97,6 @@ static const FootpadSensorState headlights_off_konami_sequence[] = {
 
 static void flywheel_stop(Data *d);
 static void cmd_flywheel_toggle(Data *d, unsigned char *cfg, int len);
-static void terminal_agr_sim(int argc, const char **argv);
 static void terminal_agr_cal(int argc, const char **argv);
 
 const VESC_PIN beeper_pin = VESC_PIN_PPM;
@@ -1469,8 +1467,7 @@ static void cmd_handtest(Data *d, unsigned char *cfg) {
         d->float_conf.torquetilt_strength_regen = 0;
         d->float_conf.atr_strength_up = 0;
         d->float_conf.atr_strength_down = 0;
-        d->float_conf.agr_strength_up = 0;
-        d->float_conf.agr_strength_down = 0;
+        d->float_conf.agr_strength = 0;
         d->float_conf.turntilt_strength = 0;
         d->float_conf.tiltback_constant = 0;
         d->float_conf.tiltback_variable = 0;
@@ -1687,23 +1684,20 @@ static void cmd_tune_defaults(Data *d) {
     d->float_conf.atr_amps_decel_ratio = CFG_DFLT_ATR_AMPS_DECEL_RATIO;
     d->float_conf.braketilt_strength = CFG_DFLT_BRAKETILT_STRENGTH;
     d->float_conf.braketilt_lingering = CFG_DFLT_BRAKETILT_LINGERING;
-    d->float_conf.agr_mount_angle = CFG_DFLT_AGR_MOUNT_ANGLE;
-    d->float_conf.agr_mount_height = CFG_DFLT_AGR_MOUNT_HEIGHT;
-    d->float_conf.agr_mount_fwd = CFG_DFLT_AGR_MOUNT_FWD;
-    d->float_conf.agr_mount_offset = CFG_DFLT_AGR_MOUNT_OFFSET;
-    d->float_conf.agr_range_bias = CFG_DFLT_AGR_RANGE_BIAS;
+    d->float_conf.agr_strength = CFG_DFLT_AGR_STRENGTH;
+    d->float_conf.agr_filter_m = CFG_DFLT_AGR_FILTER_M;
+    d->float_conf.agr_deadzone = CFG_DFLT_AGR_DEADZONE;
+    d->float_conf.agr_clamp_up = CFG_DFLT_AGR_CLAMP_UP;
+    d->float_conf.agr_clamp_down = CFG_DFLT_AGR_CLAMP_DOWN;
+    d->float_conf.agr_slew = CFG_DFLT_AGR_SLEW;
+    d->float_conf.agr_floor_cm = CFG_DFLT_AGR_FLOOR_CM;
+    d->float_conf.agr_band_cm = CFG_DFLT_AGR_BAND_CM;
+    d->float_conf.agr_cal_zero_mm = CFG_DFLT_AGR_CAL_ZERO_MM;
+    d->float_conf.agr_cal_gain = CFG_DFLT_AGR_CAL_GAIN;
+    d->float_conf.agr_cal_sum_ref_mm = CFG_DFLT_AGR_CAL_SUM_REF_MM;
     d->float_conf.agr_lag_ms = CFG_DFLT_AGR_LAG_MS;
-    d->float_conf.agr_strength_up = CFG_DFLT_AGR_STRENGTH_UP;
-    d->float_conf.agr_strength_down = CFG_DFLT_AGR_STRENGTH_DOWN;
-    d->float_conf.agr_angle_limit_up = CFG_DFLT_AGR_ANGLE_LIMIT_UP;
-    d->float_conf.agr_angle_limit_down = CFG_DFLT_AGR_ANGLE_LIMIT_DOWN;
-    d->float_conf.agr_taper_erpm = CFG_DFLT_AGR_TAPER_ERPM;
-    d->float_conf.agr_sight_on = CFG_DFLT_AGR_SIGHT_ON;
-    d->float_conf.agr_sight_off = CFG_DFLT_AGR_SIGHT_OFF;
-    d->float_conf.agr_fade_rate = CFG_DFLT_AGR_FADE_RATE;
-    d->float_conf.agr_reverse_fade_m = CFG_DFLT_AGR_REVERSE_FADE_M;
-    d->float_conf.agr_filter = CFG_DFLT_AGR_FILTER;
-    d->float_conf.agr_rate_limit = CFG_DFLT_AGR_RATE_LIMIT;
+    d->float_conf.agr_mount_angle_front = CFG_DFLT_AGR_MOUNT_ANGLE_FRONT;
+    d->float_conf.agr_mount_angle_rear = CFG_DFLT_AGR_MOUNT_ANGLE_REAR;
     d->float_conf.agr_can_id = CFG_DFLT_AGR_CAN_ID;
 
     d->float_conf.startup_pitch_tolerance = CFG_DFLT_STARTUP_PITCH_TOLERANCE;
@@ -1935,8 +1929,7 @@ static void cmd_flywheel_toggle(Data *d, unsigned char *cfg, int len) {
     d->float_conf.torquetilt_strength_regen = 0;
     d->float_conf.atr_strength_up = 0;
     d->float_conf.atr_strength_down = 0;
-    d->float_conf.agr_strength_up = 0;
-    d->float_conf.agr_strength_down = 0;
+    d->float_conf.agr_strength = 0;
     d->float_conf.turntilt_strength = 0;
     d->float_conf.tiltback_constant = 0;
     d->float_conf.tiltback_variable = 0;
@@ -2702,7 +2695,6 @@ static void stop(void *arg) {
     VESC_IF->imu_set_read_callback(NULL);
     VESC_IF->set_app_data_handler(NULL);
     VESC_IF->can_set_sid_cb(NULL);
-    VESC_IF->terminal_unregister_callback(terminal_agr_sim);
     VESC_IF->terminal_unregister_callback(terminal_agr_cal);
     VESC_IF->conf_custom_clear_configs();
     if (d->aux_thread) {
@@ -2739,199 +2731,66 @@ static bool str_eq(const char *a, const char *b) {
     return *a == *b;
 }
 
-// Hand-rolled: strtof drags in newlib's strtod (~10 KB + heap/syscall stubs)
-// which overflows this freestanding package's MEM region.
-static float agr_parse_float(const char *s) {
-    if (!s) {
-        return 0.0f;
-    }
-    while (*s == ' ' || *s == '\t') {
-        s++;
-    }
-    float sign = 1.0f;
-    if (*s == '-') {
-        sign = -1.0f;
-        s++;
-    } else if (*s == '+') {
-        s++;
-    }
-    float value = 0.0f;
-    while (*s >= '0' && *s <= '9') {
-        value = value * 10.0f + (float) (*s - '0');
-        s++;
-    }
-    if (*s == '.') {
-        s++;
-        float scale = 0.1f;
-        while (*s >= '0' && *s <= '9') {
-            value += (float) (*s - '0') * scale;
-            scale *= 0.1f;
-            s++;
-        }
-    }
-    return sign * value;
-}
-
-static void terminal_agr_sim(int argc, const char **argv) {
-    Data *d = (Data *) ARG;
-    if (argc == 2 && str_eq(argv[1], "off")) {
-        d->agr.sim_active = false;
-        // discard any stale frames queued while sim was active
-        d->agr.rx_tail = d->agr.rx_head;
-        VESC_IF->printf("AGR sim: off (real CAN input resumes)\n");
-        return;
-    }
-    if (argc < 2) {
-        VESC_IF->printf("Usage: agr_sim <grade_pct> | agr_sim off\n");
-        return;
-    }
-    float pct = agr_parse_float(argv[1]);
-    d->agr.sim_grade_tan = tanf(pct * 0.01f);
-    d->agr.sim_active = true;
-    VESC_IF->printf("AGR sim: virtual ground at %.1f%% grade\n", (double) pct);
-}
-
 static void terminal_agr_cal(int argc, const char **argv) {
     Data *d = (Data *) ARG;
     AGR *a = &d->agr;
     if (argc < 2) {
-        VESC_IF->printf("Usage: agr_cal <sweep|tau|apply|dump|status>\n");
+        VESC_IF->printf("Usage: agr_cal <start|status|apply|stop>\n");
         return;
     }
-    if (str_eq(argv[1], "sweep")) {
-        if (a->cal_mode == AGR_CAL_SWEEPING) {
-            a->cal_mode = AGR_CAL_IDLE;
-            a->cal_result = agr_cal_fit(
-                &a->cal_sweep, d->float_conf.agr_mount_angle * AGR_DEG2RAD, a->geo.wheel_radius_m
-            );
-            AgrCalResult *r = &a->cal_result;
-            VESC_IF->printf(
-                "sweep fit: h=%.3f f=%.3f offset=%.2fdeg bias=%.3f rms=%.1fmm "
-                "span=%.0fdeg bins=%d\n",
-                (double) r->mount_height_m,
-                (double) r->mount_fwd_m,
-                (double) r->mount_offset_deg,
-                (double) r->range_bias_m,
-                (double) (r->rms_m * 1000.0f),
-                (double) r->span_deg,
-                r->bins_used
-            );
-            if (r->status == AGR_CAL_OK) {
-                a->cal_mode = AGR_CAL_PENDING;
-                VESC_IF->printf("OK -- run 'agr_cal apply' to commit\n");
-            } else if (r->status == AGR_CAL_COVERAGE) {
-                VESC_IF->printf(
-                    "REFUSED: sweep coverage too small -- tip further, especially NOSE-DOWN "
-                    "(nose-up bins shallower than 8 deg can't be used)\n"
-                );
-            } else if (r->status == AGR_CAL_RESIDUAL) {
-                VESC_IF->printf("REFUSED: residual over 15 mm -- floor not flat or mount loose\n");
-            } else if (r->status == AGR_CAL_SINGULAR) {
-                VESC_IF->printf("REFUSED: singular fit -- not enough variation in sweep\n");
-            }
+    if (str_eq(argv[1], "start")) {
+        if (!a->trust.link_f_ok || !a->trust.link_r_ok) {
+            VESC_IF->printf("agr_cal start: refused -- front/rear link not both up\n");
             return;
         }
-        if (d->motor.abs_erpm > 100) {
-            VESC_IF->printf("agr_cal sweep: refused -- board is moving\n");
-            return;
-        }
-        agr_cal_sweep_init(&a->cal_sweep);
-        a->cal_net_m = 0.0f;
-        a->cal_mode = AGR_CAL_SWEEPING;
-        VESC_IF->printf(
-            "sweep armed -- tip NOSE-DOWN past 20 deg, then re-run 'agr_cal sweep' to fit\n"
-        );
-    } else if (str_eq(argv[1], "tau")) {
-        if (!a->cal_sweep_applied) {
-            VESC_IF->printf(
-                "agr_cal tau: refused -- run + apply a sweep first "
-                "(geometry must be calibrated on this boot)\n"
-            );
-            return;
-        }
-        if (d->motor.abs_erpm > 100) {
-            VESC_IF->printf("agr_cal tau: refused -- board is moving\n");
-            return;
-        }
-        agr_tau_init(&a->cal_tau);
-        a->cal_tau_ticks = 10 * MAIN_THREAD_FREQ;
-        a->cal_mode = AGR_CAL_TAU;
-        VESC_IF->printf("rock the board for 10 s...\n");
-    } else if (str_eq(argv[1], "apply")) {
-        if (d->state.mode != MODE_NORMAL) {
-            VESC_IF->printf("agr_cal apply: refused -- handtest/flywheel active\n");
-            return;
-        }
-        if (d->state.state == STATE_RUNNING || d->motor.abs_erpm > 100) {
-            VESC_IF->printf("agr_cal apply: refused -- board is running or moving\n");
-            return;
-        }
-        if (a->cal_mode == AGR_CAL_PENDING && a->cal_result.status == AGR_CAL_OK) {
-            d->float_conf.agr_mount_height = a->cal_result.mount_height_m;
-            d->float_conf.agr_mount_fwd = a->cal_result.mount_fwd_m;
-            d->float_conf.agr_mount_offset = a->cal_result.mount_offset_deg;
-            d->float_conf.agr_range_bias = a->cal_result.range_bias_m;
-            a->trim_deg = 0.0f;
-            a->cal_sweep_applied = true;
-            a->cal_mode = AGR_CAL_IDLE;
-            write_cfg_to_eeprom(d);
-            agr_configure(&d->agr, &d->float_conf, d->main_freq_tracker.filter_frequency);
-            VESC_IF->printf("applied + saved\n");
-        } else if (a->cal_mode == AGR_CAL_TAU_PENDING) {
-            float tau = agr_tau_result(&a->cal_tau);
-            if (tau >= 0.0f) {
-                d->float_conf.agr_lag_ms = tau;
-                a->cal_mode = AGR_CAL_IDLE;
-                write_cfg_to_eeprom(d);
-                agr_configure(&d->agr, &d->float_conf, d->main_freq_tracker.filter_frequency);
-                VESC_IF->printf("lag %.1f ms applied + saved\n", (double) tau);
-            } else {
-                a->cal_mode = AGR_CAL_IDLE;
-                VESC_IF->printf("tau scan had too few samples -- rock longer and retry\n");
-            }
-        } else {
-            VESC_IF->printf("nothing pending\n");
-        }
-    } else if (str_eq(argv[1], "dump")) {
-        VESC_IF->printf("pitch_deg,mean_r_m,n\n");
-        for (int i = 0; i < AGR_CAL_BINS; i++) {
-            if (a->cal_sweep.bin[i].n == 0) {
-                continue;
-            }
-            float pd = -40.0f + ((float) i + 0.5f) * AGR_CAL_BIN_DEG;
-            VESC_IF->printf(
-                "%.2f,%.4f,%u\n",
-                (double) pd,
-                (double) (a->cal_sweep.bin[i].sum_r_m / (float) a->cal_sweep.bin[i].n),
-                (unsigned int) a->cal_sweep.bin[i].n
-            );
-        }
+        agr_cal_init(&a->cal_state);
+        a->cal_running = true;
+        VESC_IF->printf("calibration running -- rock the board through a wide pitch range\n");
     } else if (str_eq(argv[1], "status")) {
+        if (a->cal_running) {
+            AgrCalFit live = agr_cal_solve(&a->cal_state);
+            VESC_IF->printf(
+                "running: n=%u span=%.1fdeg r2=%.3f\n",
+                (unsigned int) a->cal_state.sum_n,
+                (double) live.span_deg,
+                (double) live.r2
+            );
+        } else {
+            VESC_IF->printf(
+                "last: accepted=%d zero=%.1fmm gain=%.2f lag=%.1fms sum_ref=%.1fmm r2=%.3f "
+                "span=%.1fdeg\n",
+                (int) a->cal_fit.accepted,
+                (double) (a->cal_fit.zero_m * 1000.0f),
+                (double) a->cal_fit.gain_deg_per_m,
+                (double) a->cal_fit.lag_ms,
+                (double) (a->cal_fit.sum_ref_m * 1000.0f),
+                (double) a->cal_fit.r2,
+                (double) a->cal_fit.span_deg
+            );
+        }
+    } else if (str_eq(argv[1], "apply")) {
+        if (!a->cal_fit.accepted) {
+            VESC_IF->printf("agr_cal apply: refused -- no accepted fit -- run start/stop first\n");
+            return;
+        }
+        d->float_conf.agr_cal_zero_mm = a->cal_fit.zero_m * 1000.0f;
+        d->float_conf.agr_cal_gain = a->cal_fit.gain_deg_per_m;
+        d->float_conf.agr_cal_sum_ref_mm = a->cal_fit.sum_ref_m * 1000.0f;
+        d->float_conf.agr_lag_ms = a->cal_fit.lag_ms;
+        write_cfg_to_eeprom(d);
+        agr_configure(&d->agr, &d->float_conf, d->main_freq_tracker.filter_frequency);
+        VESC_IF->printf("applied + saved\n");
+    } else if (str_eq(argv[1], "stop")) {
+        a->cal_fit = agr_cal_solve(&a->cal_state);
+        a->cal_running = false;
         VESC_IF->printf(
-            "mode=%d gates=%d dir=%c fade=%.2f g_cmd=%.2f resid=%.1fmm valid=%.0f%% trim=%.2f\n",
-            (int) a->cal_mode,
-            (int) a->gates_f,
-            a->trust.dir_forward ? 'F' : 'R',
-            (double) a->fade,
-            (double) a->g_cmd_deg,
-            (double) (a->fit_residual_m * 1000.0f),
-            (double) (a->valid_fraction * 100.0f),
-            (double) a->trim_deg
-        );
-        VESC_IF->printf(
-            "law: str=%.2f/%.2f lim=%.1f/%.1f taper=%.0f rl=%.1f raw=%.2f ema=%.2f sp=%.2f\n",
-            (double) a->tuning.strength_up,
-            (double) a->tuning.strength_down,
-            (double) a->tuning.angle_limit_up_deg,
-            (double) a->tuning.angle_limit_down_deg,
-            (double) a->tuning.taper_erpm,
-            (double) a->tuning.rate_limit_deg_s,
-            (double) a->law_raw_deg,
-            (double) a->cond.ema.value,
-            (double) a->cond.setpoint
+            "stopped: accepted=%d r2=%.3f span=%.1fdeg\n",
+            (int) a->cal_fit.accepted,
+            (double) a->cal_fit.r2,
+            (double) a->cal_fit.span_deg
         );
     } else {
-        VESC_IF->printf("Usage: agr_cal <sweep|tau|apply|dump|status>\n");
+        VESC_IF->printf("Usage: agr_cal <start|status|apply|stop>\n");
     }
 }
 
@@ -2977,13 +2836,10 @@ INIT_FUN(lib_info *info) {
     VESC_IF->set_app_data_handler(on_command_received);
     VESC_IF->can_set_sid_cb(can_sid_callback);
     VESC_IF->terminal_register_command_callback(
-        "agr_sim",
-        "Simulate AGR sensor frames (bench tool)",
-        "[angle_deg quality]|[off]",
-        terminal_agr_sim
-    );
-    VESC_IF->terminal_register_command_callback(
-        "agr_cal", "Calibrate AGR mount offset on flat ground", NULL, terminal_agr_cal
+        "agr_cal",
+        "Calibrate the AGR chord zero/gain/lag",
+        "<start|status|apply|stop>",
+        terminal_agr_cal
     );
     VESC_IF->lbm_add_extension("ext-set-fw-version", ext_set_fw_version);
     VESC_IF->lbm_add_extension("ext-bms", ext_bms);

@@ -2482,156 +2482,66 @@ p, li { white-space: pre-wrap; }
             <suffix></suffix>
             <vTx>7</vTx>
         </braketilt_lingering>
-        <agr_mount_angle>
-            <longName>AGR Mount Angle</longName>
+        <agr_strength>
+            <longName>AGR Strength</longName>
             <type>1</type>
             <transmittable>1</transmittable>
-            <description>&lt;!DOCTYPE HTML PUBLIC &quot;-//W3C//DTD HTML 4.0//EN&quot; &quot;http://www.w3.org/TR/REC-html40/strict.dtd&quot;&gt;&lt;html&gt;&lt;head&gt;&lt;meta name=&quot;qrichtext&quot; content=&quot;1&quot; /&gt;&lt;/head&gt;&lt;body&gt;&lt;p&gt;Beam depression below deck plane, from mount CAD. Prior for calibration.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</description>
-            <cDefine>CFG_DFLT_AGR_MOUNT_ANGLE</cDefine>
+            <description>Tilt per degree of fitted grade. 0 disables tracking.</description>
+            <cDefine>CFG_DFLT_AGR_STRENGTH</cDefine>
             <editorDecimalsDouble>1</editorDecimalsDouble>
             <editorScale>1</editorScale>
             <editAsPercentage>0</editAsPercentage>
-            <maxDouble>30</maxDouble>
+            <maxDouble>2</maxDouble>
             <minDouble>0</minDouble>
             <showDisplay>0</showDisplay>
-            <stepDouble>0.5</stepDouble>
-            <valDouble>13</valDouble>
-            <vTxDoubleScale>100</vTxDoubleScale>
-            <suffix> °</suffix>
-            <vTx>7</vTx>
-        </agr_mount_angle>
-        <agr_mount_height>
-            <longName>AGR Mount Height</longName>
-            <type>1</type>
-            <transmittable>1</transmittable>
-            <description>&lt;!DOCTYPE HTML PUBLIC &quot;-//W3C//DTD HTML 4.0//EN&quot; &quot;http://www.w3.org/TR/REC-html40/strict.dtd&quot;&gt;&lt;html&gt;&lt;head&gt;&lt;meta name=&quot;qrichtext&quot; content=&quot;1&quot; /&gt;&lt;/head&gt;&lt;body&gt;&lt;p&gt;Sensor optical center above ground, level deck (m). Written by agr_cal sweep.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</description>
-            <cDefine>CFG_DFLT_AGR_MOUNT_HEIGHT</cDefine>
-            <editorDecimalsDouble>3</editorDecimalsDouble>
-            <editorScale>1</editorScale>
-            <editAsPercentage>0</editAsPercentage>
-            <maxDouble>0.5</maxDouble>
-            <minDouble>0</minDouble>
-            <showDisplay>0</showDisplay>
-            <stepDouble>0.005</stepDouble>
-            <valDouble>0.175</valDouble>
+            <stepDouble>0.1</stepDouble>
+            <valDouble>0</valDouble>
             <vTxDoubleScale>1000</vTxDoubleScale>
-            <suffix> m</suffix>
+            <suffix></suffix>
             <vTx>7</vTx>
-        </agr_mount_height>
-        <agr_mount_fwd>
-            <longName>AGR Mount Forward</longName>
+        </agr_strength>
+        <agr_filter_m>
+            <longName>AGR Filter Distance</longName>
             <type>1</type>
             <transmittable>1</transmittable>
-            <description>&lt;!DOCTYPE HTML PUBLIC &quot;-//W3C//DTD HTML 4.0//EN&quot; &quot;http://www.w3.org/TR/REC-html40/strict.dtd&quot;&gt;&lt;html&gt;&lt;head&gt;&lt;meta name=&quot;qrichtext&quot; content=&quot;1&quot; /&gt;&lt;/head&gt;&lt;body&gt;&lt;p&gt;Sensor forward of axle (m). Written by agr_cal sweep.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</description>
-            <cDefine>CFG_DFLT_AGR_MOUNT_FWD</cDefine>
-            <editorDecimalsDouble>3</editorDecimalsDouble>
-            <editorScale>1</editorScale>
-            <editAsPercentage>0</editAsPercentage>
-            <maxDouble>0.8</maxDouble>
-            <minDouble>0</minDouble>
-            <showDisplay>0</showDisplay>
-            <stepDouble>0.005</stepDouble>
-            <valDouble>0.35</valDouble>
-            <vTxDoubleScale>1000</vTxDoubleScale>
-            <suffix> m</suffix>
-            <vTx>7</vTx>
-        </agr_mount_fwd>
-        <agr_mount_offset>
-            <longName>AGR Mount Offset</longName>
-            <type>1</type>
-            <transmittable>1</transmittable>
-            <description>&lt;!DOCTYPE HTML PUBLIC &quot;-//W3C//DTD HTML 4.0//EN&quot; &quot;http://www.w3.org/TR/REC-html40/strict.dtd&quot;&gt;&lt;html&gt;&lt;head&gt;&lt;meta name=&quot;qrichtext&quot; content=&quot;1&quot; /&gt;&lt;/head&gt;&lt;body&gt;&lt;p&gt;Calibrated mount-angle residual (deg). Written by agr_cal sweep; live-trimmed ±0.5.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</description>
-            <cDefine>CFG_DFLT_AGR_MOUNT_OFFSET</cDefine>
+            <description>Spatial filter response distance (m).</description>
+            <cDefine>CFG_DFLT_AGR_FILTER_M</cDefine>
             <editorDecimalsDouble>2</editorDecimalsDouble>
             <editorScale>1</editorScale>
             <editAsPercentage>0</editAsPercentage>
-            <maxDouble>5</maxDouble>
-            <minDouble>-5</minDouble>
+            <maxDouble>10</maxDouble>
+            <minDouble>0</minDouble>
             <showDisplay>0</showDisplay>
-            <stepDouble>0.01</stepDouble>
-            <valDouble>0</valDouble>
-            <vTxDoubleScale>100</vTxDoubleScale>
-            <suffix> °</suffix>
-            <vTx>7</vTx>
-        </agr_mount_offset>
-        <agr_range_bias>
-            <longName>AGR Range Bias</longName>
-            <type>1</type>
-            <transmittable>1</transmittable>
-            <description>&lt;!DOCTYPE HTML PUBLIC &quot;-//W3C//DTD HTML 4.0//EN&quot; &quot;http://www.w3.org/TR/REC-html40/strict.dtd&quot;&gt;&lt;html&gt;&lt;head&gt;&lt;meta name=&quot;qrichtext&quot; content=&quot;1&quot; /&gt;&lt;/head&gt;&lt;body&gt;&lt;p&gt;Range zero offset: sensor internal + mount recess (m). Written by agr_cal sweep.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</description>
-            <cDefine>CFG_DFLT_AGR_RANGE_BIAS</cDefine>
-            <editorDecimalsDouble>3</editorDecimalsDouble>
-            <editorScale>1</editorScale>
-            <editAsPercentage>0</editAsPercentage>
-            <maxDouble>0.1</maxDouble>
-            <minDouble>-0.1</minDouble>
-            <showDisplay>0</showDisplay>
-            <stepDouble>0.001</stepDouble>
-            <valDouble>0</valDouble>
+            <stepDouble>0.1</stepDouble>
+            <valDouble>1</valDouble>
             <vTxDoubleScale>1000</vTxDoubleScale>
             <suffix> m</suffix>
             <vTx>7</vTx>
-        </agr_range_bias>
-        <agr_lag_ms>
-            <longName>AGR Pipeline Lag</longName>
+        </agr_filter_m>
+        <agr_deadzone>
+            <longName>AGR Deadzone</longName>
             <type>1</type>
             <transmittable>1</transmittable>
-            <description>&lt;!DOCTYPE HTML PUBLIC &quot;-//W3C//DTD HTML 4.0//EN&quot; &quot;http://www.w3.org/TR/REC-html40/strict.dtd&quot;&gt;&lt;html&gt;&lt;head&gt;&lt;meta name=&quot;qrichtext&quot; content=&quot;1&quot; /&gt;&lt;/head&gt;&lt;body&gt;&lt;p&gt;Sensor pipeline latency constant (ms). Written by agr_cal tau.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</description>
-            <cDefine>CFG_DFLT_AGR_LAG_MS</cDefine>
+            <description>Deadzone around zero grade (deg), symmetric.</description>
+            <cDefine>CFG_DFLT_AGR_DEADZONE</cDefine>
             <editorDecimalsDouble>1</editorDecimalsDouble>
             <editorScale>1</editorScale>
             <editAsPercentage>0</editAsPercentage>
-            <maxDouble>60</maxDouble>
-            <minDouble>0</minDouble>
-            <showDisplay>0</showDisplay>
-            <stepDouble>0.5</stepDouble>
-            <valDouble>10</valDouble>
-            <vTxDoubleScale>100</vTxDoubleScale>
-            <suffix> ms</suffix>
-            <vTx>7</vTx>
-        </agr_lag_ms>
-        <agr_strength_up>
-            <longName>AGR Uphill Strength</longName>
-            <type>1</type>
-            <transmittable>1</transmittable>
-            <description>&lt;!DOCTYPE HTML PUBLIC &quot;-//W3C//DTD HTML 4.0//EN&quot; &quot;http://www.w3.org/TR/REC-html40/strict.dtd&quot;&gt;&lt;html&gt;&lt;head&gt;&lt;meta name=&quot;qrichtext&quot; content=&quot;1&quot; /&gt;&lt;/head&gt;&lt;body&gt;&lt;p&gt;Tilt per degree of fitted grade, climbing. 0 disables.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</description>
-            <cDefine>CFG_DFLT_AGR_STRENGTH_UP</cDefine>
-            <editorDecimalsDouble>1</editorDecimalsDouble>
-            <editorScale>1</editorScale>
-            <editAsPercentage>0</editAsPercentage>
-            <maxDouble>2</maxDouble>
+            <maxDouble>5</maxDouble>
             <minDouble>0</minDouble>
             <showDisplay>0</showDisplay>
             <stepDouble>0.1</stepDouble>
-            <valDouble>0</valDouble>
+            <valDouble>0.3</valDouble>
             <vTxDoubleScale>1000</vTxDoubleScale>
-            <suffix></suffix>
+            <suffix> °</suffix>
             <vTx>7</vTx>
-        </agr_strength_up>
-        <agr_strength_down>
-            <longName>AGR Downhill Strength</longName>
+        </agr_deadzone>
+        <agr_clamp_up>
+            <longName>AGR Nose-Up Clamp</longName>
             <type>1</type>
             <transmittable>1</transmittable>
-            <description>&lt;!DOCTYPE HTML PUBLIC &quot;-//W3C//DTD HTML 4.0//EN&quot; &quot;http://www.w3.org/TR/REC-html40/strict.dtd&quot;&gt;&lt;html&gt;&lt;head&gt;&lt;meta name=&quot;qrichtext&quot; content=&quot;1&quot; /&gt;&lt;/head&gt;&lt;body&gt;&lt;p&gt;Tilt per degree of fitted grade, descending. 0 disables.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</description>
-            <cDefine>CFG_DFLT_AGR_STRENGTH_DOWN</cDefine>
-            <editorDecimalsDouble>1</editorDecimalsDouble>
-            <editorScale>1</editorScale>
-            <editAsPercentage>0</editAsPercentage>
-            <maxDouble>2</maxDouble>
-            <minDouble>0</minDouble>
-            <showDisplay>0</showDisplay>
-            <stepDouble>0.1</stepDouble>
-            <valDouble>0</valDouble>
-            <vTxDoubleScale>1000</vTxDoubleScale>
-            <suffix></suffix>
-            <vTx>7</vTx>
-        </agr_strength_down>
-        <agr_angle_limit_up>
-            <longName>AGR Nose-Up Limit</longName>
-            <type>1</type>
-            <transmittable>1</transmittable>
-            <description>&lt;!DOCTYPE HTML PUBLIC &quot;-//W3C//DTD HTML 4.0//EN&quot; &quot;http://www.w3.org/TR/REC-html40/strict.dtd&quot;&gt;&lt;html&gt;&lt;head&gt;&lt;meta name=&quot;qrichtext&quot; content=&quot;1&quot; /&gt;&lt;/head&gt;&lt;body&gt;&lt;p&gt;Max nose-up AGR offset (deg).&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</description>
-            <cDefine>CFG_DFLT_AGR_ANGLE_LIMIT_UP</cDefine>
+            <description>Max nose-up AGR offset (deg).</description>
+            <cDefine>CFG_DFLT_AGR_CLAMP_UP</cDefine>
             <editorDecimalsDouble>1</editorDecimalsDouble>
             <editorScale>1</editorScale>
             <editAsPercentage>0</editAsPercentage>
@@ -2643,13 +2553,13 @@ p, li { white-space: pre-wrap; }
             <vTxDoubleScale>100</vTxDoubleScale>
             <suffix> °</suffix>
             <vTx>7</vTx>
-        </agr_angle_limit_up>
-        <agr_angle_limit_down>
-            <longName>AGR Nose-Down Limit</longName>
+        </agr_clamp_up>
+        <agr_clamp_down>
+            <longName>AGR Nose-Down Clamp</longName>
             <type>1</type>
             <transmittable>1</transmittable>
-            <description>&lt;!DOCTYPE HTML PUBLIC &quot;-//W3C//DTD HTML 4.0//EN&quot; &quot;http://www.w3.org/TR/REC-html40/strict.dtd&quot;&gt;&lt;html&gt;&lt;head&gt;&lt;meta name=&quot;qrichtext&quot; content=&quot;1&quot; /&gt;&lt;/head&gt;&lt;body&gt;&lt;p&gt;Max nose-down AGR offset (deg). Tighter by default: nose-down is the risky direction.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</description>
-            <cDefine>CFG_DFLT_AGR_ANGLE_LIMIT_DOWN</cDefine>
+            <description>Max nose-down AGR offset (deg). Tighter by default: nose-down is the risky direction.</description>
+            <cDefine>CFG_DFLT_AGR_CLAMP_DOWN</cDefine>
             <editorDecimalsDouble>1</editorDecimalsDouble>
             <editorScale>1</editorScale>
             <editAsPercentage>0</editAsPercentage>
@@ -2661,131 +2571,169 @@ p, li { white-space: pre-wrap; }
             <vTxDoubleScale>100</vTxDoubleScale>
             <suffix> °</suffix>
             <vTx>7</vTx>
-        </agr_angle_limit_down>
-        <agr_taper_erpm>
-            <longName>AGR Low-Speed Taper</longName>
-            <type>2</type>
-            <transmittable>1</transmittable>
-            <description>&lt;!DOCTYPE HTML PUBLIC &quot;-//W3C//DTD HTML 4.0//EN&quot; &quot;http://www.w3.org/TR/REC-html40/strict.dtd&quot;&gt;&lt;html&gt;&lt;head&gt;&lt;meta name=&quot;qrichtext&quot; content=&quot;1&quot; /&gt;&lt;/head&gt;&lt;body&gt;&lt;p&gt;Scale offset below this ERPM. 0 disables (preserves stop-hold).&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</description>
-            <cDefine>CFG_DFLT_AGR_TAPER_ERPM</cDefine>
-            <editorScale>1</editorScale>
-            <editAsPercentage>0</editAsPercentage>
-            <maxInt>10000</maxInt>
-            <minInt>0</minInt>
-            <showDisplay>0</showDisplay>
-            <stepInt>100</stepInt>
-            <valInt>500</valInt>
-            <suffix> ERPM</suffix>
-            <vTx>3</vTx>
-        </agr_taper_erpm>
-        <agr_sight_on>
-            <longName>AGR Sight On</longName>
+        </agr_clamp_down>
+        <agr_slew>
+            <longName>AGR Slew Rate</longName>
             <type>1</type>
             <transmittable>1</transmittable>
-            <description>&lt;!DOCTYPE HTML PUBLIC &quot;-//W3C//DTD HTML 4.0//EN&quot; &quot;http://www.w3.org/TR/REC-html40/strict.dtd&quot;&gt;&lt;html&gt;&lt;head&gt;&lt;meta name=&quot;qrichtext&quot; content=&quot;1&quot; /&gt;&lt;/head&gt;&lt;body&gt;&lt;p&gt;Valid-return fraction to (re)enable trust.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</description>
-            <cDefine>CFG_DFLT_AGR_SIGHT_ON</cDefine>
-            <editorDecimalsDouble>2</editorDecimalsDouble>
-            <editorScale>1</editorScale>
-            <editAsPercentage>0</editAsPercentage>
-            <maxDouble>1</maxDouble>
-            <minDouble>0</minDouble>
-            <showDisplay>0</showDisplay>
-            <stepDouble>0.05</stepDouble>
-            <valDouble>0.5</valDouble>
-            <vTxDoubleScale>1000</vTxDoubleScale>
-            <suffix></suffix>
-            <vTx>7</vTx>
-        </agr_sight_on>
-        <agr_sight_off>
-            <longName>AGR Sight Off</longName>
-            <type>1</type>
-            <transmittable>1</transmittable>
-            <description>&lt;!DOCTYPE HTML PUBLIC &quot;-//W3C//DTD HTML 4.0//EN&quot; &quot;http://www.w3.org/TR/REC-html40/strict.dtd&quot;&gt;&lt;html&gt;&lt;head&gt;&lt;meta name=&quot;qrichtext&quot; content=&quot;1&quot; /&gt;&lt;/head&gt;&lt;body&gt;&lt;p&gt;Valid-return fraction below which trust drops.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</description>
-            <cDefine>CFG_DFLT_AGR_SIGHT_OFF</cDefine>
-            <editorDecimalsDouble>2</editorDecimalsDouble>
-            <editorScale>1</editorScale>
-            <editAsPercentage>0</editAsPercentage>
-            <maxDouble>1</maxDouble>
-            <minDouble>0</minDouble>
-            <showDisplay>0</showDisplay>
-            <stepDouble>0.05</stepDouble>
-            <valDouble>0.3</valDouble>
-            <vTxDoubleScale>1000</vTxDoubleScale>
-            <suffix></suffix>
-            <vTx>7</vTx>
-        </agr_sight_off>
-        <agr_fade_rate>
-            <longName>AGR Fade Rate</longName>
-            <type>1</type>
-            <transmittable>1</transmittable>
-            <description>&lt;!DOCTYPE HTML PUBLIC &quot;-//W3C//DTD HTML 4.0//EN&quot; &quot;http://www.w3.org/TR/REC-html40/strict.dtd&quot;&gt;&lt;html&gt;&lt;head&gt;&lt;meta name=&quot;qrichtext&quot; content=&quot;1&quot; /&gt;&lt;/head&gt;&lt;body&gt;&lt;p&gt;Trust fade slew (1/s). Eased, never snapped.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</description>
-            <cDefine>CFG_DFLT_AGR_FADE_RATE</cDefine>
-            <editorDecimalsDouble>1</editorDecimalsDouble>
-            <editorScale>1</editorScale>
-            <editAsPercentage>0</editAsPercentage>
-            <maxDouble>10</maxDouble>
-            <minDouble>0.5</minDouble>
-            <showDisplay>0</showDisplay>
-            <stepDouble>0.1</stepDouble>
-            <valDouble>2</valDouble>
-            <vTxDoubleScale>100</vTxDoubleScale>
-            <suffix> /s</suffix>
-            <vTx>7</vTx>
-        </agr_fade_rate>
-        <agr_reverse_fade_m>
-            <longName>AGR Reverse Fade</longName>
-            <type>1</type>
-            <transmittable>1</transmittable>
-            <description>Net reverse travel before AGR fades; forward travel drains it.</description>
-            <cDefine>CFG_DFLT_AGR_REVERSE_FADE_M</cDefine>
-            <editorDecimalsDouble>1</editorDecimalsDouble>
-            <editorScale>1</editorScale>
-            <editAsPercentage>0</editAsPercentage>
-            <maxDouble>5</maxDouble>
-            <minDouble>0.2</minDouble>
-            <showDisplay>0</showDisplay>
-            <stepDouble>0.1</stepDouble>
-            <valDouble>1</valDouble>
-            <vTxDoubleScale>100</vTxDoubleScale>
-            <suffix> m</suffix>
-            <vTx>7</vTx>
-        </agr_reverse_fade_m>
-        <agr_filter>
-            <longName>AGR Filter</longName>
-            <type>1</type>
-            <transmittable>1</transmittable>
-            <description>&lt;!DOCTYPE HTML PUBLIC &quot;-//W3C//DTD HTML 4.0//EN&quot; &quot;http://www.w3.org/TR/REC-html40/strict.dtd&quot;&gt;&lt;html&gt;&lt;head&gt;&lt;meta name=&quot;qrichtext&quot; content=&quot;1&quot; /&gt;&lt;/head&gt;&lt;body&gt;&lt;p&gt;Survival EMA cutoff (Hz). Characterization output, not a feel knob.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</description>
-            <cDefine>CFG_DFLT_AGR_FILTER</cDefine>
+            <description>Setpoint slew cap (deg/s), the safety armor against a step change.</description>
+            <cDefine>CFG_DFLT_AGR_SLEW</cDefine>
             <editorDecimalsDouble>0</editorDecimalsDouble>
             <editorScale>1</editorScale>
             <editAsPercentage>0</editAsPercentage>
-            <maxDouble>50</maxDouble>
+            <maxDouble>30</maxDouble>
             <minDouble>1</minDouble>
             <showDisplay>0</showDisplay>
             <stepDouble>1</stepDouble>
             <valDouble>10</valDouble>
             <vTxDoubleScale>100</vTxDoubleScale>
-            <suffix> Hz</suffix>
+            <suffix> °/s</suffix>
             <vTx>7</vTx>
-        </agr_filter>
-        <agr_rate_limit>
-            <longName>AGR Rate Limit</longName>
+        </agr_slew>
+        <agr_floor_cm>
+            <longName>AGR Floor Height</longName>
             <type>1</type>
             <transmittable>1</transmittable>
-            <description>&lt;!DOCTYPE HTML PUBLIC &quot;-//W3C//DTD HTML 4.0//EN&quot; &quot;http://www.w3.org/TR/REC-html40/strict.dtd&quot;&gt;&lt;html&gt;&lt;head&gt;&lt;meta name=&quot;qrichtext&quot; content=&quot;1&quot; /&gt;&lt;/head&gt;&lt;body&gt;&lt;p&gt;Survival setpoint slew cap (deg/s).&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</description>
-            <cDefine>CFG_DFLT_AGR_RATE_LIMIT</cDefine>
+            <description>Clearance floor height (cm). 0 bypasses the clearance stage.</description>
+            <cDefine>CFG_DFLT_AGR_FLOOR_CM</cDefine>
+            <editorDecimalsDouble>1</editorDecimalsDouble>
+            <editorScale>1</editorScale>
+            <editAsPercentage>0</editAsPercentage>
+            <maxDouble>30</maxDouble>
+            <minDouble>0</minDouble>
+            <showDisplay>0</showDisplay>
+            <stepDouble>0.5</stepDouble>
+            <valDouble>0</valDouble>
+            <vTxDoubleScale>100</vTxDoubleScale>
+            <suffix> cm</suffix>
+            <vTx>7</vTx>
+        </agr_floor_cm>
+        <agr_band_cm>
+            <longName>AGR Floor Band</longName>
+            <type>1</type>
+            <transmittable>1</transmittable>
+            <description>Clearance floor transition band above the floor height (cm).</description>
+            <cDefine>CFG_DFLT_AGR_BAND_CM</cDefine>
+            <editorDecimalsDouble>1</editorDecimalsDouble>
+            <editorScale>1</editorScale>
+            <editAsPercentage>0</editAsPercentage>
+            <maxDouble>30</maxDouble>
+            <minDouble>0</minDouble>
+            <showDisplay>0</showDisplay>
+            <stepDouble>0.5</stepDouble>
+            <valDouble>5</valDouble>
+            <vTxDoubleScale>100</vTxDoubleScale>
+            <suffix> cm</suffix>
+            <vTx>7</vTx>
+        </agr_band_cm>
+        <agr_cal_zero_mm>
+            <longName>AGR Cal Zero Offset</longName>
+            <type>1</type>
+            <transmittable>1</transmittable>
+            <description>Chord zero offset (mm). Written by agr_cal apply.</description>
+            <cDefine>CFG_DFLT_AGR_CAL_ZERO_MM</cDefine>
             <editorDecimalsDouble>0</editorDecimalsDouble>
             <editorScale>1</editorScale>
             <editAsPercentage>0</editAsPercentage>
-            <maxDouble>50</maxDouble>
-            <minDouble>5</minDouble>
+            <maxDouble>500</maxDouble>
+            <minDouble>-500</minDouble>
             <showDisplay>0</showDisplay>
             <stepDouble>1</stepDouble>
-            <valDouble>15</valDouble>
-            <vTxDoubleScale>100</vTxDoubleScale>
-            <suffix> °/s</suffix>
+            <valDouble>0</valDouble>
+            <vTxDoubleScale>10</vTxDoubleScale>
+            <suffix> mm</suffix>
             <vTx>7</vTx>
-        </agr_rate_limit>
+        </agr_cal_zero_mm>
+        <agr_cal_gain>
+            <longName>AGR Cal Gain</longName>
+            <type>1</type>
+            <transmittable>1</transmittable>
+            <description>Chord gain (deg per m). Written by agr_cal apply.</description>
+            <cDefine>CFG_DFLT_AGR_CAL_GAIN</cDefine>
+            <editorDecimalsDouble>1</editorDecimalsDouble>
+            <editorScale>1</editorScale>
+            <editAsPercentage>0</editAsPercentage>
+            <maxDouble>50</maxDouble>
+            <minDouble>0</minDouble>
+            <showDisplay>0</showDisplay>
+            <stepDouble>0.1</stepDouble>
+            <valDouble>0</valDouble>
+            <vTxDoubleScale>100</vTxDoubleScale>
+            <suffix> °/m</suffix>
+            <vTx>7</vTx>
+        </agr_cal_gain>
+        <agr_cal_sum_ref_mm>
+            <longName>AGR Cal Sum Reference</longName>
+            <type>1</type>
+            <transmittable>1</transmittable>
+            <description>Flat-floor range sum reference (mm). Written by agr_cal apply.</description>
+            <cDefine>CFG_DFLT_AGR_CAL_SUM_REF_MM</cDefine>
+            <editorDecimalsDouble>0</editorDecimalsDouble>
+            <editorScale>1</editorScale>
+            <editAsPercentage>0</editAsPercentage>
+            <maxDouble>3000</maxDouble>
+            <minDouble>0</minDouble>
+            <showDisplay>0</showDisplay>
+            <stepDouble>1</stepDouble>
+            <valDouble>0</valDouble>
+            <vTxDoubleScale>10</vTxDoubleScale>
+            <suffix> mm</suffix>
+            <vTx>7</vTx>
+        </agr_cal_sum_ref_mm>
+        <agr_lag_ms>
+            <longName>AGR Pipeline Lag</longName>
+            <type>1</type>
+            <transmittable>1</transmittable>
+            <description>Sensor pipeline latency constant (ms). Written by agr_cal apply.</description>
+            <cDefine>CFG_DFLT_AGR_LAG_MS</cDefine>
+            <editorDecimalsDouble>1</editorDecimalsDouble>
+            <editorScale>1</editorScale>
+            <editAsPercentage>0</editAsPercentage>
+            <maxDouble>100</maxDouble>
+            <minDouble>0</minDouble>
+            <showDisplay>0</showDisplay>
+            <stepDouble>0.5</stepDouble>
+            <valDouble>10</valDouble>
+            <vTxDoubleScale>100</vTxDoubleScale>
+            <suffix> ms</suffix>
+            <vTx>7</vTx>
+        </agr_lag_ms>
+        <agr_mount_angle_front>
+            <longName>AGR Mount Angle Front</longName>
+            <type>1</type>
+            <transmittable>1</transmittable>
+            <description>Front beam depression below deck plane, from mount CAD. Prior for calibration.</description>
+            <cDefine>CFG_DFLT_AGR_MOUNT_ANGLE_FRONT</cDefine>
+            <editorDecimalsDouble>1</editorDecimalsDouble>
+            <editorScale>1</editorScale>
+            <editAsPercentage>0</editAsPercentage>
+            <maxDouble>45</maxDouble>
+            <minDouble>5</minDouble>
+            <showDisplay>0</showDisplay>
+            <stepDouble>0.5</stepDouble>
+            <valDouble>17</valDouble>
+            <vTxDoubleScale>100</vTxDoubleScale>
+            <suffix> °</suffix>
+            <vTx>7</vTx>
+        </agr_mount_angle_front>
+        <agr_mount_angle_rear>
+            <longName>AGR Mount Angle Rear</longName>
+            <type>1</type>
+            <transmittable>1</transmittable>
+            <description>Rear beam depression below deck plane, from mount CAD. Prior for calibration.</description>
+            <cDefine>CFG_DFLT_AGR_MOUNT_ANGLE_REAR</cDefine>
+            <editorDecimalsDouble>1</editorDecimalsDouble>
+            <editorScale>1</editorScale>
+            <editAsPercentage>0</editAsPercentage>
+            <maxDouble>45</maxDouble>
+            <minDouble>5</minDouble>
+            <showDisplay>0</showDisplay>
+            <stepDouble>0.5</stepDouble>
+            <valDouble>17</valDouble>
+            <vTxDoubleScale>100</vTxDoubleScale>
+            <suffix> °</suffix>
+            <vTx>7</vTx>
+        </agr_mount_angle_rear>
         <agr_can_id>
             <longName>AGR CAN ID</longName>
             <type>2</type>
@@ -2802,78 +2750,6 @@ p, li { white-space: pre-wrap; }
             <suffix></suffix>
             <vTx>3</vTx>
         </agr_can_id>
-        <agr_dir_flip_m>
-            <longName>AGR Direction Flip Distance</longName>
-            <type>1</type>
-            <transmittable>1</transmittable>
-            <description>Reverse distance to swap nose limits.</description>
-            <cDefine>CFG_DFLT_AGR_DIR_FLIP_M</cDefine>
-            <editorDecimalsDouble>2</editorDecimalsDouble>
-            <editorScale>1</editorScale>
-            <editAsPercentage>0</editAsPercentage>
-            <maxDouble>2.0</maxDouble>
-            <minDouble>0.3</minDouble>
-            <showDisplay>0</showDisplay>
-            <stepDouble>0.05</stepDouble>
-            <valDouble>0.6</valDouble>
-            <vTxDoubleScale>100</vTxDoubleScale>
-            <suffix> m</suffix>
-            <vTx>7</vTx>
-        </agr_dir_flip_m>
-        <agr_stale_ms>
-            <longName>AGR Staleness Timeout</longName>
-            <type>1</type>
-            <transmittable>1</transmittable>
-            <description>Range silence before AGR fades out.</description>
-            <cDefine>CFG_DFLT_AGR_STALE_MS</cDefine>
-            <editorDecimalsDouble>0</editorDecimalsDouble>
-            <editorScale>1</editorScale>
-            <editAsPercentage>0</editAsPercentage>
-            <maxDouble>500</maxDouble>
-            <minDouble>20</minDouble>
-            <showDisplay>0</showDisplay>
-            <stepDouble>5</stepDouble>
-            <valDouble>50</valDouble>
-            <vTxDoubleScale>10</vTxDoubleScale>
-            <suffix> ms</suffix>
-            <vTx>7</vTx>
-        </agr_stale_ms>
-        <agr_residual_max>
-            <longName>AGR Fit Residual Ceiling</longName>
-            <type>1</type>
-            <transmittable>1</transmittable>
-            <description>Fit-residual ceiling; raise if rough.</description>
-            <cDefine>CFG_DFLT_AGR_RESIDUAL_MAX</cDefine>
-            <editorDecimalsDouble>3</editorDecimalsDouble>
-            <editorScale>1</editorScale>
-            <editAsPercentage>0</editAsPercentage>
-            <maxDouble>0.15</maxDouble>
-            <minDouble>0.01</minDouble>
-            <showDisplay>0</showDisplay>
-            <stepDouble>0.005</stepDouble>
-            <valDouble>0.03</valDouble>
-            <vTxDoubleScale>1000</vTxDoubleScale>
-            <suffix> m</suffix>
-            <vTx>7</vTx>
-        </agr_residual_max>
-        <agr_rearm_m>
-            <longName>AGR Direction Re-arm Distance</longName>
-            <type>1</type>
-            <transmittable>1</transmittable>
-            <description>Re-arm distance; larger extends the loose nose-down window.</description>
-            <cDefine>CFG_DFLT_AGR_REARM_M</cDefine>
-            <editorDecimalsDouble>2</editorDecimalsDouble>
-            <editorScale>1</editorScale>
-            <editAsPercentage>0</editAsPercentage>
-            <maxDouble>0.30</maxDouble>
-            <minDouble>0.05</minDouble>
-            <showDisplay>0</showDisplay>
-            <stepDouble>0.01</stepDouble>
-            <valDouble>0.15</valDouble>
-            <vTxDoubleScale>100</vTxDoubleScale>
-            <suffix> m</suffix>
-            <vTx>7</vTx>
-        </agr_rearm_m>
         <turntilt_strength>
             <longName>Strength</longName>
             <type>1</type>
@@ -4599,28 +4475,21 @@ p, li { white-space: pre-wrap; }
         <ser>bms.cell_lt_threshold</ser>
         <ser>bms.bms_ht_threshold</ser>
         <ser>meta.is_default</ser>
-        <ser>agr_mount_angle</ser>
-        <ser>agr_mount_height</ser>
-        <ser>agr_mount_fwd</ser>
-        <ser>agr_mount_offset</ser>
-        <ser>agr_range_bias</ser>
+        <ser>agr_strength</ser>
+        <ser>agr_filter_m</ser>
+        <ser>agr_deadzone</ser>
+        <ser>agr_clamp_up</ser>
+        <ser>agr_clamp_down</ser>
+        <ser>agr_slew</ser>
+        <ser>agr_floor_cm</ser>
+        <ser>agr_band_cm</ser>
+        <ser>agr_cal_zero_mm</ser>
+        <ser>agr_cal_gain</ser>
+        <ser>agr_cal_sum_ref_mm</ser>
         <ser>agr_lag_ms</ser>
-        <ser>agr_strength_up</ser>
-        <ser>agr_strength_down</ser>
-        <ser>agr_angle_limit_up</ser>
-        <ser>agr_angle_limit_down</ser>
-        <ser>agr_taper_erpm</ser>
-        <ser>agr_sight_on</ser>
-        <ser>agr_sight_off</ser>
-        <ser>agr_fade_rate</ser>
-        <ser>agr_reverse_fade_m</ser>
-        <ser>agr_filter</ser>
-        <ser>agr_rate_limit</ser>
+        <ser>agr_mount_angle_front</ser>
+        <ser>agr_mount_angle_rear</ser>
         <ser>agr_can_id</ser>
-        <ser>agr_dir_flip_m</ser>
-        <ser>agr_stale_ms</ser>
-        <ser>agr_residual_max</ser>
-        <ser>agr_rearm_m</ser>
     </SerOrder>
     <Grouping>
         <group>
@@ -4710,31 +4579,24 @@ p, li { white-space: pre-wrap; }
                 <subgroupName>AGR</subgroupName>
                 <subgroupParams>
                     <param>::sep::Response</param>
-                    <param>agr_strength_up</param>
-                    <param>agr_strength_down</param>
-                    <param>agr_angle_limit_up</param>
-                    <param>agr_angle_limit_down</param>
-                    <param>agr_taper_erpm</param>
-                    <param>::sep::Trust</param>
-                    <param>agr_sight_on</param>
-                    <param>agr_sight_off</param>
-                    <param>agr_residual_max</param>
-                    <param>agr_fade_rate</param>
-                    <param>agr_reverse_fade_m</param>
-                    <param>agr_dir_flip_m</param>
-                    <param>agr_rearm_m</param>
-                    <param>agr_stale_ms</param>
-                    <param>::sep::Conditioning</param>
-                    <param>agr_filter</param>
-                    <param>agr_rate_limit</param>
-                    <param>::sep::Mount</param>
-                    <param>agr_mount_angle</param>
-                    <param>agr_mount_height</param>
-                    <param>agr_mount_fwd</param>
-                    <param>agr_mount_offset</param>
-                    <param>::sep::Sensor</param>
-                    <param>agr_range_bias</param>
+                    <param>agr_strength</param>
+                    <param>agr_filter_m</param>
+                    <param>agr_deadzone</param>
+                    <param>agr_clamp_up</param>
+                    <param>agr_clamp_down</param>
+                    <param>agr_slew</param>
+                    <param>::sep::Floor</param>
+                    <param>agr_floor_cm</param>
+                    <param>agr_band_cm</param>
+                    <param>::sep::Calibration</param>
+                    <param>agr_cal_zero_mm</param>
+                    <param>agr_cal_gain</param>
+                    <param>agr_cal_sum_ref_mm</param>
                     <param>agr_lag_ms</param>
+                    <param>::sep::Mount</param>
+                    <param>agr_mount_angle_front</param>
+                    <param>agr_mount_angle_rear</param>
+                    <param>::sep::Sensor</param>
                     <param>agr_can_id</param>
                 </subgroupParams>
             </subgroup>
