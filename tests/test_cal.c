@@ -21,10 +21,10 @@
 #include <math.h>
 
 // synthetic board: true zero 18 mm, true gain 8.0 deg/m, true lag 12 ms (3 steps)
-static void rock(AgrCalState *s, int cycles, float noise_amp, unsigned *seed) {
+static void rock(AgrCalState *s, int cycles, float noise_amp, unsigned *seed, float amp) {
     float hist[AGR_CAL_LAGS + 3] = {0};
     for (int i = 0; i < cycles * 100; i++) {
-        float ph = 5.0f * sinf((float) i * 0.0628f);   // ±5° rock, ~1 Hz at 100 Hz feed
+        float ph = amp * sinf((float) i * 0.0628f);   // ±amp° rock, ~1 Hz at 100 Hz feed
         for (int k = AGR_CAL_LAGS + 2; k > 0; k--) {
             hist[k] = hist[k - 1];
         }
@@ -45,7 +45,7 @@ int main(void) {
     unsigned seed = 1;
     AgrCalState s;
     agr_cal_init(&s);
-    rock(&s, 10, 0.005f, &seed);      // 0.5 cm repeatability-class noise
+    rock(&s, 10, 0.005f, &seed, 5.0f);      // 0.5 cm repeatability-class noise
     AgrCalFit f = agr_cal_solve(&s);
     CHECK(f.accepted);
     CHECK(fabsf(f.zero_m - 0.018f) < 0.003f);
@@ -57,17 +57,18 @@ int main(void) {
     // 0.98 gate against this rock's ±0.6 m diff swing; 0.20 lands r² ≈ 0.94)
     AgrCalState bad;
     agr_cal_init(&bad);
-    rock(&bad, 10, 0.20f, &seed);
+    rock(&bad, 10, 0.20f, &seed, 5.0f);
     AgrCalFit fb = agr_cal_solve(&bad);
     CHECK(!fb.accepted);
 
-    // refusal: too little pitch span
-    AgrCalState tiny;
-    agr_cal_init(&tiny);
-    float hist[AGR_CAL_LAGS + 3] = {0};
-    for (int i = 0; i < 300; i++) {
-        agr_cal_feed(&tiny, hist, 0.018f, 1.081f);    // zero span
-    }
-    CHECK(!agr_cal_solve(&tiny).accepted);
+    // refusal: too little pitch span (±2° rock gives span ≈ 4° < 6°)
+    // With clean noise, r² and sample count pass, but span gate rejects.
+    AgrCalState narrow;
+    agr_cal_init(&narrow);
+    rock(&narrow, 10, 0.005f, &seed, 2.0f);
+    AgrCalFit fs = agr_cal_solve(&narrow);
+    CHECK(!fs.accepted);
+    CHECK(fs.span_deg < 6.0f && fs.r2 >= 0.98f);   // pins the refusal on the span gate specifically
+
     return t_done("test_cal");
 }
