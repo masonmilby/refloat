@@ -19,16 +19,16 @@
 
 #include <math.h>
 
-float agr_chord_q_deg(const AgrChordCal *cal, float r_f_m, float r_r_m) {
-    return (r_f_m - r_r_m - cal->zero_m) * cal->gain_deg_per_m;
+float agr_chord_q_deg(const AgrChordCal *cal, float r_nose_m, float r_tail_m) {
+    return (r_nose_m - r_tail_m - cal->zero_m) * cal->gain_deg_per_m;
 }
 
-float agr_chord_sum_resid_m(const AgrChordCal *cal, float r_f_m, float r_r_m) {
-    return r_f_m + r_r_m - cal->sum_ref_m;
+float agr_chord_sum_resid_m(const AgrChordCal *cal, float r_nose_m, float r_tail_m) {
+    return r_nose_m + r_tail_m - cal->sum_ref_m;
 }
 
-float agr_clearance_m(float range_m, float theta_rad, float q_deg, bool front) {
-    float a = front ? theta_rad - q_deg * AGR_DEG2RAD : theta_rad + q_deg * AGR_DEG2RAD;
+float agr_clearance_m(float range_m, float theta_rad, float q_deg, bool nose) {
+    float a = nose ? theta_rad - q_deg * AGR_DEG2RAD : theta_rad + q_deg * AGR_DEG2RAD;
     return range_m * sinf(a);
 }
 

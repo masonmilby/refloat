@@ -14,24 +14,24 @@ int main(void) {
     agr_ptrust_update(&t, true, true, 0.0f, 0.01f);
     CHECK(t.trusted);
 
-    // rear beam goes blind: valid_r drops below 0.30 → untrusted, bit names the cause
+    // tail beam goes blind: valid_tail drops below 0.30 → untrusted, bit names the cause
     for (int i = 0; i < 50; i++) {
         agr_ptrust_sample(&t, false, false);
     }
     agr_ptrust_update(&t, true, true, 0.0f, 0.01f);
-    CHECK(!t.valid_r_ok && t.valid_f_ok && !t.trusted);
+    CHECK(!t.valid_tail_ok && t.valid_nose_ok && !t.trusted);
 
     // recovery is hysteretic: needs ≥ 0.50, not > 0.30
     for (int i = 0; i < 20; i++) {
         agr_ptrust_sample(&t, false, true);
     }
     agr_ptrust_update(&t, true, true, 0.0f, 0.01f);
-    CHECK(!t.valid_r_ok);
+    CHECK(!t.valid_tail_ok);
     for (int i = 0; i < 64; i++) {
         agr_ptrust_sample(&t, false, true);
     }
     agr_ptrust_update(&t, true, true, 0.0f, 0.01f);
-    CHECK(t.valid_r_ok && t.trusted);
+    CHECK(t.valid_tail_ok && t.trusted);
 
     // pair gate: 0.9 m of sustained deviation does not trip; 1.1 m does
     for (int i = 0; i < 90; i++) {
@@ -56,7 +56,7 @@ int main(void) {
 
     // link loss is immediate
     agr_ptrust_update(&t, true, false, 0.0f, 0.01f);
-    CHECK(!t.link_r_ok && !t.trusted);
+    CHECK(!t.link_tail_ok && !t.trusted);
 
     // drawdown must not scale with how long the deviation ran: 200 m of
     // sustained deviation caps pair_dev_m at 2x the trip distance, not a debt

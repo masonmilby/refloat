@@ -1468,8 +1468,8 @@ static void cmd_handtest(Data *d, unsigned char *cfg) {
         d->float_conf.atr_strength_up = 0;
         d->float_conf.atr_strength_down = 0;
         d->float_conf.agr_strength = 0;
-        d->float_conf.agr_clear_min_front_cm = 0;
-        d->float_conf.agr_clear_min_rear_cm = 0;
+        d->float_conf.agr_clear_min_nose_cm = 0;
+        d->float_conf.agr_clear_min_tail_cm = 0;
         d->float_conf.turntilt_strength = 0;
         d->float_conf.tiltback_constant = 0;
         d->float_conf.tiltback_variable = 0;
@@ -1688,18 +1688,18 @@ static void cmd_tune_defaults(Data *d) {
     d->float_conf.braketilt_lingering = CFG_DFLT_BRAKETILT_LINGERING;
     d->float_conf.agr_strength = CFG_DFLT_AGR_STRENGTH;
     d->float_conf.agr_filter_m = CFG_DFLT_AGR_FILTER_M;
-    d->float_conf.agr_deadzone = CFG_DFLT_AGR_DEADZONE;
-    d->float_conf.agr_clamp_up = CFG_DFLT_AGR_CLAMP_UP;
-    d->float_conf.agr_clamp_down = CFG_DFLT_AGR_CLAMP_DOWN;
-    d->float_conf.agr_slew = CFG_DFLT_AGR_SLEW;
-    d->float_conf.agr_clear_min_front_cm = CFG_DFLT_AGR_CLEAR_MIN_FRONT_CM;
-    d->float_conf.agr_clear_min_rear_cm = CFG_DFLT_AGR_CLEAR_MIN_REAR_CM;
+    d->float_conf.agr_deadzone_deg = CFG_DFLT_AGR_DEADZONE_DEG;
+    d->float_conf.agr_angle_limit_up_deg = CFG_DFLT_AGR_ANGLE_LIMIT_UP_DEG;
+    d->float_conf.agr_angle_limit_down_deg = CFG_DFLT_AGR_ANGLE_LIMIT_DOWN_DEG;
+    d->float_conf.agr_slew_max_deg_s = CFG_DFLT_AGR_SLEW_MAX_DEG_S;
+    d->float_conf.agr_clear_min_nose_cm = CFG_DFLT_AGR_CLEAR_MIN_NOSE_CM;
+    d->float_conf.agr_clear_min_tail_cm = CFG_DFLT_AGR_CLEAR_MIN_TAIL_CM;
     d->float_conf.agr_cal_zero_mm = CFG_DFLT_AGR_CAL_ZERO_MM;
-    d->float_conf.agr_cal_gain = CFG_DFLT_AGR_CAL_GAIN;
+    d->float_conf.agr_cal_gain_deg_m = CFG_DFLT_AGR_CAL_GAIN_DEG_M;
     d->float_conf.agr_cal_sum_ref_mm = CFG_DFLT_AGR_CAL_SUM_REF_MM;
-    d->float_conf.agr_lag_ms = CFG_DFLT_AGR_LAG_MS;
-    d->float_conf.agr_mount_angle_front = CFG_DFLT_AGR_MOUNT_ANGLE_FRONT;
-    d->float_conf.agr_mount_angle_rear = CFG_DFLT_AGR_MOUNT_ANGLE_REAR;
+    d->float_conf.agr_cal_lag_ms = CFG_DFLT_AGR_CAL_LAG_MS;
+    d->float_conf.agr_mount_angle_nose_deg = CFG_DFLT_AGR_MOUNT_ANGLE_NOSE_DEG;
+    d->float_conf.agr_mount_angle_tail_deg = CFG_DFLT_AGR_MOUNT_ANGLE_TAIL_DEG;
     d->float_conf.agr_can_id = CFG_DFLT_AGR_CAN_ID;
 
     d->float_conf.startup_pitch_tolerance = CFG_DFLT_STARTUP_PITCH_TOLERANCE;
@@ -1932,8 +1932,8 @@ static void cmd_flywheel_toggle(Data *d, unsigned char *cfg, int len) {
     d->float_conf.atr_strength_up = 0;
     d->float_conf.atr_strength_down = 0;
     d->float_conf.agr_strength = 0;
-    d->float_conf.agr_clear_min_front_cm = 0;
-    d->float_conf.agr_clear_min_rear_cm = 0;
+    d->float_conf.agr_clear_min_nose_cm = 0;
+    d->float_conf.agr_clear_min_tail_cm = 0;
     d->float_conf.turntilt_strength = 0;
     d->float_conf.tiltback_constant = 0;
     d->float_conf.tiltback_variable = 0;
@@ -2747,8 +2747,8 @@ static void terminal_agr_cal(int argc, const char **argv) {
             VESC_IF->printf("agr_cal start: refused -- board is moving\n");
             return;
         }
-        if (!a->trust.link_f_ok || !a->trust.link_r_ok) {
-            VESC_IF->printf("agr_cal start: refused -- front/rear link not both up\n");
+        if (!a->trust.link_nose_ok || !a->trust.link_tail_ok) {
+            VESC_IF->printf("agr_cal start: refused -- nose/tail link not both up\n");
             return;
         }
         agr_cal_init(&a->cal_state);
@@ -2790,9 +2790,9 @@ static void terminal_agr_cal(int argc, const char **argv) {
             return;
         }
         d->float_conf.agr_cal_zero_mm = a->cal_fit.zero_m * 1000.0f;
-        d->float_conf.agr_cal_gain = a->cal_fit.gain_deg_per_m;
+        d->float_conf.agr_cal_gain_deg_m = a->cal_fit.gain_deg_per_m;
         d->float_conf.agr_cal_sum_ref_mm = a->cal_fit.sum_ref_m * 1000.0f;
-        d->float_conf.agr_lag_ms = a->cal_fit.lag_ms;
+        d->float_conf.agr_cal_lag_ms = a->cal_fit.lag_ms;
         write_cfg_to_eeprom(d);
         agr_configure(&d->agr, &d->float_conf, d->main_freq_tracker.filter_frequency);
         VESC_IF->printf("applied + saved\n");

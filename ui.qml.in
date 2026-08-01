@@ -2206,8 +2206,8 @@ Item {
         ["atr.transition_boost", {"name": "ATR Transition Boost", "color": "#827029", "visible": false}],
         ["agr.q", {"name": "AGR Q", "color": "#aee0c8", "visible": false}],
         ["agr.gates", {"name": "AGR Gates", "color": "#82d0ad", "visible": false}],
-        ["agr.clear_f", {"name": "AGR Clear F", "color": "#57bf94", "visible": false}],
-        ["agr.clear_r", {"name": "AGR Clear R", "color": "#3fae7a", "visible": false}],
+        ["agr.clear_nose", {"name": "AGR Clear Nose", "color": "#57bf94", "visible": false}],
+        ["agr.clear_tail", {"name": "AGR Clear Tail", "color": "#3fae7a", "visible": false}],
         ["agr.sum_resid", {"name": "AGR Sum Resid", "color": "#2f9e5a", "visible": false}],
         ["agr.node_crc", {"name": "AGR Node CRC", "color": "#3d7a6b", "visible": false}],
         ["remote.input", {"name": "Remote Throttle", "color": "#525023", "visible": false}],
@@ -7889,8 +7889,8 @@ Item {
                                 Value {label: "AGR Gates"; value: Math.round(state.rtData["agr.gates"]);}
                                 Value {label: "AGR Q"; unit: "°"; value: toFixed2Zero(state.rtData["agr.q"]);}
                                 Value {label: "AGR Grade"; unit: "°"; value: toFixed2Zero(state.rtData["agr.grade"]);}
-                                Value {label: "AGR Clear F"; unit: "m"; value: toFixed2Zero(state.rtData["agr.clear_f"]);}
-                                Value {label: "AGR Clear R"; unit: "m"; value: toFixed2Zero(state.rtData["agr.clear_r"]);}
+                                Value {label: "AGR Clear Nose"; unit: "m"; value: toFixed2Zero(state.rtData["agr.clear_nose"]);}
+                                Value {label: "AGR Clear Tail"; unit: "m"; value: toFixed2Zero(state.rtData["agr.clear_tail"]);}
                                 Value {label: "AGR Sum Resid"; unit: "m"; value: toFixed2Zero(state.rtData["agr.sum_resid"]);}
                                 Value {label: "AGR Node CRC"; value: Math.round(state.rtData["agr.node_crc"]);}
                             }

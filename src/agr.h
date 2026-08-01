@@ -41,11 +41,11 @@ typedef struct {
 } AgrRawSample;
 
 typedef struct {
-    volatile AgrRawSample rx_f[AGR_RX_RING], rx_r[AGR_RX_RING];
-    volatile uint8_t rx_f_head, rx_r_head;
-    uint8_t rx_f_tail, rx_r_tail;
-    volatile time_t last_rx_f_tick, last_rx_r_tick;
-    uint8_t last_counter_f, last_counter_r;
+    volatile AgrRawSample rx_nose[AGR_RX_RING], rx_tail[AGR_RX_RING];
+    volatile uint8_t rx_nose_head, rx_tail_head;
+    uint8_t rx_nose_tail, rx_tail_tail;
+    volatile time_t last_rx_nose_tick, last_rx_tail_tick;
+    uint8_t last_counter_nose, last_counter_tail;
     uint32_t can_loss_count;
 
     AgrPitchRing pitch_ring;
@@ -54,7 +54,7 @@ typedef struct {
     AgrPairTrust trust;
     AgrSpatialFilter sfilt;
 
-    float r_f_m, r_r_m;  // newest sane range per side, held between samples
+    float r_nose_m, r_tail_m;  // newest sane range per side, held between samples
     float lag_ticks;
     uint32_t timeout_ticks;
     float last_distance;
@@ -66,7 +66,7 @@ typedef struct {
     AgrCalFit cal_fit;
 
     // telemetry mirrors
-    float q_deg, gamma_f_deg, c_f_m, c_r_m, sum_resid_m;
+    float q_deg, gamma_f_deg, c_nose_m, c_tail_m, sum_resid_m;
     float gates_f, setpoint;
     float node_status, node_gate_pct, node_sat, node_temp_c, node_cfg_crc;
 } AGR;

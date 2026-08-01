@@ -14,9 +14,9 @@ static uint32_t sim_ticks;
 // the values every test section relies on but none sets explicitly.
 static void test_config_defaults(RefloatConfig *c) {
     memset(c, 0, sizeof(*c));
-    c->agr_lag_ms = 10.0f;
-    c->agr_mount_angle_front = 17.0f;
-    c->agr_mount_angle_rear = 17.0f;
+    c->agr_cal_lag_ms = 10.0f;
+    c->agr_mount_angle_nose_deg = 17.0f;
+    c->agr_mount_angle_tail_deg = 17.0f;
     c->agr_can_id = 768;
 }
 
@@ -50,14 +50,14 @@ int main(void) {
     test_config_defaults(&cfg);
     cfg.agr_strength = 0.5f;
     cfg.agr_filter_m = 1.0f;
-    cfg.agr_deadzone = 0.0f;
-    cfg.agr_clamp_up = 8.0f;
-    cfg.agr_clamp_down = 8.0f;
-    cfg.agr_slew = 100.0f;  // wide open so the filter is what's measured
-    cfg.agr_clear_min_front_cm = 0.0f;  // ratchet off for the tracking checks
-    cfg.agr_clear_min_rear_cm = 0.0f;
+    cfg.agr_deadzone_deg = 0.0f;
+    cfg.agr_angle_limit_up_deg = 8.0f;
+    cfg.agr_angle_limit_down_deg = 8.0f;
+    cfg.agr_slew_max_deg_s = 100.0f;  // wide open so the filter is what's measured
+    cfg.agr_clear_min_nose_cm = 0.0f;  // ratchet off for the tracking checks
+    cfg.agr_clear_min_tail_cm = 0.0f;
     cfg.agr_cal_zero_mm = 0.0f;
-    cfg.agr_cal_gain = 8.5f;
+    cfg.agr_cal_gain_deg_m = 8.5f;
     cfg.agr_cal_sum_ref_mm = 1080.0f;
     agr_init(&a);
     agr_configure(&a, &cfg, 500.0f);
@@ -72,8 +72,8 @@ int main(void) {
     CHECK(a.gates_f == 31.0f);
     CHECK(fabsf(a.setpoint) < 0.1f);
 
-    // uphill ahead: rear reads longer → γ positive → nose-up setpoint builds over ~filter_m
-    // (front longer would be downhill: q̂ = +, γ = pitch − q̂ = −)
+    // uphill ahead: tail reads longer → γ positive → nose-up setpoint builds over ~filter_m
+    // (nose longer would be downhill: q̂ = +, γ = pitch − q̂ = −)
     for (int i = 0; i < 2000; i++) {
         feed(&a, 0, 540, (uint8_t) i);
         feed(&a, 1, 700, (uint8_t) i);
@@ -108,7 +108,7 @@ int main(void) {
     {
         AGR e;
         RefloatConfig lag_cfg = cfg;
-        lag_cfg.agr_lag_ms = 6.0f;  // 3 ticks of lag @ 500 Hz
+        lag_cfg.agr_cal_lag_ms = 6.0f;  // 3 ticks of lag @ 500 Hz
         agr_init(&e);
         agr_configure(&e, &lag_cfg, 500.0f);
         imu.pitch = 0.0f;
@@ -137,34 +137,36 @@ int main(void) {
     }
 
     // beam-above-ground uses the LAGGED pitch, not the static mount angle: an
-    // established front beam must go insane once an extreme, settled deck pitch
-    // pulls its effective depression (theta_f − pitch) below the 2° minimum,
+    // established nose beam must go insane once an extreme, settled deck pitch
+    // pulls its effective depression (theta_nose − pitch) below the 2° minimum,
     // even though the static 17° mount angle alone would still read as sane.
     {
         AGR h;
         agr_init(&h);
         agr_configure(&h, &cfg, 500.0f);
-        for (int i = 0; i < 200; i++) {  // establish valid_f_ok at level pitch
+        for (int i = 0; i < 200; i++) {  // establish valid_nose_ok at level pitch
             feed(&h, 0, 540, (uint8_t) i);
             feed(&h, 1, 540, (uint8_t) i);
             advance_distance(0.01f);
             agr_update(&h, &motor, &imu, &tm, 0.002f);
         }
-        CHECK(((uint32_t) h.gates_f & 4u) != 0u);  // valid_f established
+        CHECK(((uint32_t) h.gates_f & 4u) != 0u);  // valid_nose established
 
-        imu.pitch = 20.0f;  // extreme, settled pitch: theta_f(17°) − pitch(20°) < 2°
+        imu.pitch = 20.0f;  // extreme, settled pitch: theta_nose(17°) − pitch(20°) < 2°
         for (int i = 0; i < 200; i++) {  // past the lag; window turns over
             feed(&h, 0, 540, (uint8_t) i);
             feed(&h, 1, 540, (uint8_t) i);
             advance_distance(0.01f);
             agr_update(&h, &motor, &imu, &tm, 0.002f);
         }
-        CHECK(((uint32_t) h.gates_f & 4u) == 0u);  // valid_f collapses
-        CHECK(((uint32_t) h.gates_f & 8u) != 0u);  // valid_r unaffected (theta_r + pitch opens up)
+        CHECK(((uint32_t) h.gates_f & 4u) == 0u);  // valid_nose collapses
+        CHECK(
+            ((uint32_t) h.gates_f & 8u) != 0u
+        );  // valid_tail unaffected (theta_tail + pitch opens up)
         imu.pitch = 0.0f;
     }
 
-    // rear stream stops: link_r drops, setpoint unwinds toward 0 with travel
+    // tail stream stops: link_tail drops, setpoint unwinds toward 0 with travel
     for (int i = 0; i < 4000; i++) {
         feed(&a, 0, 540, (uint8_t) i);
         advance_time_past_timeout();
@@ -174,18 +176,18 @@ int main(void) {
     CHECK(((uint32_t) a.gates_f & 2u) == 0u);
     CHECK(fabsf(a.setpoint) < 0.2f);
 
-    // the ratchet holds/retreats where tracking cannot: trust down (front link
-    // lost, γ_f unwound to ~0) while the rear beam watches the tail close on
+    // the ratchet holds/retreats where tracking cannot: trust down (nose link
+    // lost, γ_f unwound to ~0) while the tail beam watches the board close on
     // ground. Last pair (540, 220): q̂ = (0.540−0.220)·8.5 = 2.72°;
-    // c_r = 0.220·sin(17° + 2.72°) ≈ 0.074 m, strictly below the 8 cm minimum —
-    // the rear end retreats one slew step every tick regardless of tracking.
-    cfg.agr_clear_min_front_cm = 8.0f;
-    cfg.agr_clear_min_rear_cm = 8.0f;
+    // c_tail = 0.220·sin(17° + 2.72°) ≈ 0.074 m, strictly below the 8 cm minimum —
+    // the tail end retreats one slew step every tick regardless of tracking.
+    cfg.agr_clear_min_nose_cm = 8.0f;
+    cfg.agr_clear_min_tail_cm = 8.0f;
     agr_configure(&a, &cfg, 500.0f);
     restore_time();
 
-    // post-engage, single-sided window: a fresh engage with only the front frame
-    // landed must not have the ratchet read the still-NaN rear range as "beam on
+    // post-engage, single-sided window: a fresh engage with only the nose frame
+    // landed must not have the ratchet read the still-NaN tail range as "beam on
     // the ground" and slam a single-tick step — it must stay near 0.
     {
         AGR b;
@@ -202,15 +204,15 @@ int main(void) {
         advance_distance(0.01f);
         agr_update(&a, &motor, &imu, &tm, 0.002f);
     }
-    for (int i = 0; i < 4000; i++) {  // front dies; tracking unwinds; rear retreats every tick
+    for (int i = 0; i < 4000; i++) {  // nose dies; tracking unwinds; tail retreats every tick
         feed(&a, 1, 220, (uint8_t) i);
         advance_time_past_timeout();
         advance_distance(0.01f);
         agr_update(&a, &motor, &imu, &tm, 0.002f);
     }
-    CHECK(a.setpoint == -8.0f);  // saturated at the down clamp — retreat never stops on its own
+    CHECK(a.setpoint == -8.0f);  // saturated at the down limit — retreat never stops on its own
 
-    // rear now dies too: a lost beam removes ITS end's ratchet entirely — the
+    // tail now dies too: a lost beam removes ITS end's ratchet entirely — the
     // forced retreat releases, and tracking (settled near 0, untrusted) takes
     // the setpoint back at the same slew rate.
     for (int i = 0; i < 4000; i++) {
@@ -223,8 +225,8 @@ int main(void) {
 
     // blind-but-linked beam: a beam that stops validating must release the
     // ratchet even while its link stays up — a frozen-but-still-linked range
-    // must not keep reading as an active reason to retreat. Front is already
-    // dead (link down, from above); now rear goes sentinel-only without ever
+    // must not keep reading as an active reason to retreat. Nose is already
+    // dead (link down, from above); now tail goes sentinel-only without ever
     // losing link, isolating this from the link-loss case just proved.
     {
         AGR k;
@@ -237,21 +239,21 @@ int main(void) {
             advance_distance(0.01f);
             agr_update(&k, &motor, &imu, &tm, 0.002f);
         }
-        for (int i = 0; i < 4000; i++) {  // front dies; tracking unwinds; rear retreats alone
+        for (int i = 0; i < 4000; i++) {  // nose dies; tracking unwinds; tail retreats alone
             feed(&k, 1, 220, (uint8_t) i);
             advance_time_past_timeout();
             advance_distance(0.01f);
             agr_update(&k, &motor, &imu, &tm, 0.002f);
         }
-        CHECK(k.setpoint == -8.0f);  // saturated, purely off c_r
+        CHECK(k.setpoint == -8.0f);  // saturated, purely off c_tail
 
-        for (int i = 0; i < 300; i++) {  // rear now sentinel-only; link stays up throughout
+        for (int i = 0; i < 300; i++) {  // tail now sentinel-only; link stays up throughout
             feed(&k, 1, AGR_NO_RETURN, (uint8_t) i);
             advance_distance(0.01f);
             agr_update(&k, &motor, &imu, &tm, 0.002f);
         }
-        CHECK(((uint32_t) k.gates_f & 2u) != 0u);  // link_r is still up (never timed out)
-        CHECK(((uint32_t) k.gates_f & 8u) == 0u);  // valid_r has collapsed
+        CHECK(((uint32_t) k.gates_f & 2u) != 0u);  // link_tail is still up (never timed out)
+        CHECK(((uint32_t) k.gates_f & 8u) == 0u);  // valid_tail has collapsed
         CHECK(fabsf(k.setpoint) < 0.2f);  // the ratchet releases; tracking recovers at slew rate
     }
 
@@ -265,7 +267,7 @@ int main(void) {
         restore_time();
         feed(&c, 0, 540, 0);
         feed(&c, 1, 540, 0);
-        c.last_rx_f_tick = 5;  // race: stamped newer than the "now" below
+        c.last_rx_nose_tick = 5;  // race: stamped newer than the "now" below
         tm.now = 0;
         host_now_ticks = 0;
         agr_update(&c, &motor, &imu, &tm, 0.002f);
@@ -300,17 +302,17 @@ int main(void) {
         AGR f;
         RefloatConfig nan_cfg = cfg;
         nan_cfg.agr_cal_zero_mm = NAN;
-        nan_cfg.agr_cal_gain = NAN;
+        nan_cfg.agr_cal_gain_deg_m = NAN;
         nan_cfg.agr_cal_sum_ref_mm = NAN;
-        nan_cfg.agr_mount_angle_front = NAN;
-        nan_cfg.agr_mount_angle_rear = NAN;
+        nan_cfg.agr_mount_angle_nose_deg = NAN;
+        nan_cfg.agr_mount_angle_tail_deg = NAN;
         agr_init(&f);
         agr_configure(&f, &nan_cfg, 500.0f);
         CHECK(f.cal.zero_m == 0.0f);
         CHECK(f.cal.gain_deg_per_m == 0.0f);
         CHECK(f.cal.sum_ref_m == 0.0f);
-        CHECK(fabsf(f.cal.theta_f_rad - 17.0f * AGR_DEG2RAD) < 1e-6f);
-        CHECK(fabsf(f.cal.theta_r_rad - 17.0f * AGR_DEG2RAD) < 1e-6f);
+        CHECK(fabsf(f.cal.theta_nose_rad - 17.0f * AGR_DEG2RAD) < 1e-6f);
+        CHECK(fabsf(f.cal.theta_tail_rad - 17.0f * AGR_DEG2RAD) < 1e-6f);
     }
 
     // gain <= 0 means uncalibrated: sum_ref must land at 0 alongside it so the
@@ -320,10 +322,10 @@ int main(void) {
     {
         AGR p;
         RefloatConfig probe_cfg = cfg;
-        probe_cfg.agr_cal_gain = 0.0f;
+        probe_cfg.agr_cal_gain_deg_m = 0.0f;
         probe_cfg.agr_cal_sum_ref_mm = 1080.0f;
-        probe_cfg.agr_clear_min_front_cm = 0.0f;  // isolate the chord/trust path from the ratchet
-        probe_cfg.agr_clear_min_rear_cm = 0.0f;
+        probe_cfg.agr_clear_min_nose_cm = 0.0f;  // isolate the chord/trust path from the ratchet
+        probe_cfg.agr_clear_min_tail_cm = 0.0f;
         agr_init(&p);
         agr_configure(&p, &probe_cfg, 500.0f);
         CHECK(p.cal.sum_ref_m == 0.0f);

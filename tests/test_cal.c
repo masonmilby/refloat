@@ -21,7 +21,7 @@
 #include <math.h>
 
 // synthetic board: true zero 18 mm, true gain 8.0 deg/m, true lag 12 ms (3 steps).
-// slope_sign flips the diff/pitch correlation — -1.0f simulates a front/rear
+// slope_sign flips the diff/pitch correlation — -1.0f simulates a nose/tail
 // swap or an inverted wiring sense, still with a clean, wide-span rock.
 static void rock(
     AgrCalState *s, int cycles, float noise_amp, unsigned *seed, float amp, float slope_sign
@@ -74,7 +74,7 @@ int main(void) {
     CHECK(!fs.accepted);
     CHECK(fs.span_deg < 6.0f && fs.r2 >= 0.98f);  // pins the refusal on the span gate specifically
 
-    // refusal: an inverted diff/pitch correlation (front/rear swapped, or a
+    // refusal: an inverted diff/pitch correlation (nose/tail swapped, or a
     // sign-flipped wiring sense) must refuse even with clean noise and full
     // span — r² and span alone can't tell a real fit from an inverted one.
     AgrCalState inv;

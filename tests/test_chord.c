@@ -25,8 +25,8 @@ static AgrChordCal cal(void) {
         .zero_m = 0.020f,
         .gain_deg_per_m = 8.5f,
         .sum_ref_m = 1.081f,
-        .theta_f_rad = 17.0f * 0.017453293f,
-        .theta_r_rad = 17.0f * 0.017453293f,
+        .theta_nose_rad = 17.0f * 0.017453293f,
+        .theta_tail_rad = 17.0f * 0.017453293f,
     };
     return c;
 }
@@ -34,7 +34,7 @@ static AgrChordCal cal(void) {
 int main(void) {
     AgrChordCal c = cal();
 
-    // q̂ arithmetic and sign: r_F > r_R ⟹ nose-up positive
+    // q̂ arithmetic and sign: r_nose > r_tail ⟹ nose-up positive
     CHECK(fabsf(agr_chord_q_deg(&c, 0.700f, 0.540f) - (0.160f - 0.020f) * 8.5f) < 1e-4f);
     CHECK(agr_chord_q_deg(&c, 0.540f, 0.700f) < 0.0f);
 
@@ -42,13 +42,13 @@ int main(void) {
     CHECK(fabsf(agr_chord_sum_resid_m(&c, 0.560f, 0.521f)) < 1e-4f);
     CHECK(agr_chord_sum_resid_m(&c, 0.800f, 0.800f) > 0.0f);
 
-    // clearance: c = r · sin(θ ∓ q̂), front subtracts q̂, rear adds
+    // clearance: c = r · sin(θ ∓ q̂), nose subtracts q̂, tail adds
     float q = 2.0f;
-    float cf = agr_clearance_m(0.600f, c.theta_f_rad, q, true);
-    float cr = agr_clearance_m(0.600f, c.theta_r_rad, q, false);
-    CHECK(fabsf(cf - 0.600f * sinf(c.theta_f_rad - q * 0.017453293f)) < 1e-5f);
-    CHECK(fabsf(cr - 0.600f * sinf(c.theta_r_rad + q * 0.017453293f)) < 1e-5f);
-    CHECK(cr > cf);
+    float c_nose = agr_clearance_m(0.600f, c.theta_nose_rad, q, true);
+    float c_tail = agr_clearance_m(0.600f, c.theta_tail_rad, q, false);
+    CHECK(fabsf(c_nose - 0.600f * sinf(c.theta_nose_rad - q * 0.017453293f)) < 1e-5f);
+    CHECK(fabsf(c_tail - 0.600f * sinf(c.theta_tail_rad + q * 0.017453293f)) < 1e-5f);
+    CHECK(c_tail > c_nose);
 
     // sanity gate: sentinel, blind zone, ceiling, grazing depression
     CHECK(!agr_sample_sane(0xFFFF, 0.3f, 3.0f));  // no-return sentinel

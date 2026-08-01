@@ -27,51 +27,53 @@ float agr_deadzone_deg(float x_deg, float dz_deg) {
     return x_deg > 0.0f ? mag : -mag;
 }
 
-static float ratchet_saturate(float v, float clamp_up_deg, float clamp_down_deg) {
-    return v > -clamp_down_deg ? (v < clamp_up_deg ? v : clamp_up_deg) : -clamp_down_deg;
+static float ratchet_saturate(float v, float angle_limit_up_deg, float angle_limit_down_deg) {
+    return v > -angle_limit_down_deg ? (v < angle_limit_up_deg ? v : angle_limit_up_deg)
+                                     : -angle_limit_down_deg;
 }
 
-// rear/tail end: increasing the setpoint moves toward it. Above clear_min_r_m
+// tail end: increasing the setpoint moves toward it. Above clear_min_tail_m
 // (or the end is disabled, or the side has no usable data) this end imposes
-// nothing — the static clamp is the only ceiling. At clear_min_r_m the ceiling
-// holds at last tick's output (no further increase). Strictly below it, the
-// ceiling forces a one-slew-step decrease — a guaranteed minimum retreat that
-// a tracking command already retreating faster is still free to beat.
-static float rear_ceiling_deg(
-    float c_r_m, bool have_r, float sp_prev, float slew_step_deg, const AgrTuning *t
+// nothing — the static angle limit is the only ceiling. At clear_min_tail_m
+// the ceiling holds at last tick's output (no further increase). Strictly
+// below it, the ceiling forces a one-slew-step decrease — a guaranteed
+// minimum retreat that a tracking command already retreating faster is still
+// free to beat.
+static float tail_ceiling_deg(
+    float c_tail_m, bool have_tail, float sp_prev, float slew_step_deg, const AgrTuning *t
 ) {
-    if (!have_r || t->clear_min_r_m <= 0.0f || c_r_m > t->clear_min_r_m) {
-        return t->clamp_up_deg;
+    if (!have_tail || t->clear_min_tail_m <= 0.0f || c_tail_m > t->clear_min_tail_m) {
+        return t->angle_limit_up_deg;
     }
-    float bound = c_r_m < t->clear_min_r_m ? sp_prev - slew_step_deg : sp_prev;
-    return ratchet_saturate(bound, t->clamp_up_deg, t->clamp_down_deg);
+    float bound = c_tail_m < t->clear_min_tail_m ? sp_prev - slew_step_deg : sp_prev;
+    return ratchet_saturate(bound, t->angle_limit_up_deg, t->angle_limit_down_deg);
 }
 
-// front/nose end: decreasing the setpoint moves toward it. Mirrors
-// rear_ceiling_deg with the sense reversed — this bound is a lower bound, and
-// a forced retreat increases the setpoint instead of decreasing it.
-static float front_lower_deg(
-    float c_f_m, bool have_f, float sp_prev, float slew_step_deg, const AgrTuning *t
+// nose end: decreasing the setpoint moves toward it. Mirrors tail_ceiling_deg
+// with the sense reversed — this bound is a lower bound, and a forced retreat
+// increases the setpoint instead of decreasing it.
+static float nose_lower_deg(
+    float c_nose_m, bool have_nose, float sp_prev, float slew_step_deg, const AgrTuning *t
 ) {
-    if (!have_f || t->clear_min_f_m <= 0.0f || c_f_m > t->clear_min_f_m) {
-        return -t->clamp_down_deg;
+    if (!have_nose || t->clear_min_nose_m <= 0.0f || c_nose_m > t->clear_min_nose_m) {
+        return -t->angle_limit_down_deg;
     }
-    float bound = c_f_m < t->clear_min_f_m ? sp_prev + slew_step_deg : sp_prev;
-    return ratchet_saturate(bound, t->clamp_up_deg, t->clamp_down_deg);
+    float bound = c_nose_m < t->clear_min_nose_m ? sp_prev + slew_step_deg : sp_prev;
+    return ratchet_saturate(bound, t->angle_limit_up_deg, t->angle_limit_down_deg);
 }
 
 float agr_ratchet_apply(
     float sp_cmd,
     float sp_prev,
-    float c_f_m,
-    float c_r_m,
-    bool have_f,
-    bool have_r,
+    float c_nose_m,
+    float c_tail_m,
+    bool have_nose,
+    bool have_tail,
     const AgrTuning *t,
     float slew_step_deg
 ) {
-    float hi = rear_ceiling_deg(c_r_m, have_r, sp_prev, slew_step_deg, t);
-    float lo = front_lower_deg(c_f_m, have_f, sp_prev, slew_step_deg, t);
+    float hi = tail_ceiling_deg(c_tail_m, have_tail, sp_prev, slew_step_deg, t);
+    float lo = nose_lower_deg(c_nose_m, have_nose, sp_prev, slew_step_deg, t);
     if (lo > hi) {
         // both ends want to move away from themselves and the directions
         // oppose (or one end's forced retreat crosses the other's hold) —
@@ -92,9 +94,9 @@ void agr_ptrust_init(AgrPairTrust *t) {
     *t = (AgrPairTrust){0};
 }
 
-void agr_ptrust_sample(AgrPairTrust *t, bool front, bool valid) {
-    uint64_t *bits = front ? &t->valid_f_bits : &t->valid_r_bits;
-    uint8_t *n = front ? &t->bits_f_n : &t->bits_r_n;
+void agr_ptrust_sample(AgrPairTrust *t, bool nose, bool valid) {
+    uint64_t *bits = nose ? &t->valid_nose_bits : &t->valid_tail_bits;
+    uint8_t *n = nose ? &t->bits_nose_n : &t->bits_tail_n;
     *bits = (*bits << 1) | (valid ? 1u : 0u);
     if (*n < AGR_VALID_WINDOW) {
         (*n)++;
@@ -110,11 +112,13 @@ static void valid_gate(bool *ok, uint64_t bits, uint8_t n) {
     }
 }
 
-void agr_ptrust_update(AgrPairTrust *t, bool link_f, bool link_r, float sum_resid_m, float ds_m) {
-    t->link_f_ok = link_f;
-    t->link_r_ok = link_r;
-    valid_gate(&t->valid_f_ok, t->valid_f_bits, t->bits_f_n);
-    valid_gate(&t->valid_r_ok, t->valid_r_bits, t->bits_r_n);
+void agr_ptrust_update(
+    AgrPairTrust *t, bool link_nose, bool link_tail, float sum_resid_m, float ds_m
+) {
+    t->link_nose_ok = link_nose;
+    t->link_tail_ok = link_tail;
+    valid_gate(&t->valid_nose_ok, t->valid_nose_bits, t->bits_nose_n);
+    valid_gate(&t->valid_tail_ok, t->valid_tail_bits, t->bits_tail_n);
 
     float dev = sum_resid_m > 0.0f ? sum_resid_m : -sum_resid_m;
     if (dev > AGR_PAIR_BAND_M) {
@@ -136,5 +140,6 @@ void agr_ptrust_update(AgrPairTrust *t, bool link_f, bool link_r, float sum_resi
         t->pair_ok = t->pair_dev_m < AGR_PAIR_REARM_M;
     }
 
-    t->trusted = t->link_f_ok && t->link_r_ok && t->valid_f_ok && t->valid_r_ok && t->pair_ok;
+    t->trusted =
+        t->link_nose_ok && t->link_tail_ok && t->valid_nose_ok && t->valid_tail_ok && t->pair_ok;
 }

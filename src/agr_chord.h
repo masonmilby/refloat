@@ -29,11 +29,11 @@ typedef struct {
     float zero_m;
     float gain_deg_per_m;
     float sum_ref_m;
-    float theta_f_rad;
-    float theta_r_rad;
+    float theta_nose_rad;
+    float theta_tail_rad;
 } AgrChordCal;
 
-float agr_chord_q_deg(const AgrChordCal *cal, float r_f_m, float r_r_m);
-float agr_chord_sum_resid_m(const AgrChordCal *cal, float r_f_m, float r_r_m);
-float agr_clearance_m(float range_m, float theta_rad, float q_deg, bool front);
+float agr_chord_q_deg(const AgrChordCal *cal, float r_nose_m, float r_tail_m);
+float agr_chord_sum_resid_m(const AgrChordCal *cal, float r_nose_m, float r_tail_m);
+float agr_clearance_m(float range_m, float theta_rad, float q_deg, bool nose);
 bool agr_sample_sane(uint16_t range_mm, float depression_rad, float ceiling_m);

@@ -2518,12 +2518,12 @@ p, li { white-space: pre-wrap; }
             <suffix> m</suffix>
             <vTx>7</vTx>
         </agr_filter_m>
-        <agr_deadzone>
+        <agr_deadzone_deg>
             <longName>AGR Deadzone</longName>
             <type>1</type>
             <transmittable>1</transmittable>
             <description>Deadzone around zero grade (deg), symmetric.</description>
-            <cDefine>CFG_DFLT_AGR_DEADZONE</cDefine>
+            <cDefine>CFG_DFLT_AGR_DEADZONE_DEG</cDefine>
             <editorDecimalsDouble>1</editorDecimalsDouble>
             <editorScale>1</editorScale>
             <editAsPercentage>0</editAsPercentage>
@@ -2535,13 +2535,13 @@ p, li { white-space: pre-wrap; }
             <vTxDoubleScale>1000</vTxDoubleScale>
             <suffix> °</suffix>
             <vTx>7</vTx>
-        </agr_deadzone>
-        <agr_clamp_up>
-            <longName>AGR Nose-Up Clamp</longName>
+        </agr_deadzone_deg>
+        <agr_angle_limit_up_deg>
+            <longName>AGR Nose-Up Limit</longName>
             <type>1</type>
             <transmittable>1</transmittable>
             <description>Max nose-up AGR offset (deg).</description>
-            <cDefine>CFG_DFLT_AGR_CLAMP_UP</cDefine>
+            <cDefine>CFG_DFLT_AGR_ANGLE_LIMIT_UP_DEG</cDefine>
             <editorDecimalsDouble>1</editorDecimalsDouble>
             <editorScale>1</editorScale>
             <editAsPercentage>0</editAsPercentage>
@@ -2553,13 +2553,13 @@ p, li { white-space: pre-wrap; }
             <vTxDoubleScale>100</vTxDoubleScale>
             <suffix> °</suffix>
             <vTx>7</vTx>
-        </agr_clamp_up>
-        <agr_clamp_down>
-            <longName>AGR Nose-Down Clamp</longName>
+        </agr_angle_limit_up_deg>
+        <agr_angle_limit_down_deg>
+            <longName>AGR Nose-Down Limit</longName>
             <type>1</type>
             <transmittable>1</transmittable>
             <description>Max nose-down AGR offset (deg). Tighter by default: nose-down is the risky direction.</description>
-            <cDefine>CFG_DFLT_AGR_CLAMP_DOWN</cDefine>
+            <cDefine>CFG_DFLT_AGR_ANGLE_LIMIT_DOWN_DEG</cDefine>
             <editorDecimalsDouble>1</editorDecimalsDouble>
             <editorScale>1</editorScale>
             <editAsPercentage>0</editAsPercentage>
@@ -2571,13 +2571,13 @@ p, li { white-space: pre-wrap; }
             <vTxDoubleScale>100</vTxDoubleScale>
             <suffix> °</suffix>
             <vTx>7</vTx>
-        </agr_clamp_down>
-        <agr_slew>
-            <longName>AGR Slew Rate</longName>
+        </agr_angle_limit_down_deg>
+        <agr_slew_max_deg_s>
+            <longName>AGR Max Slew Rate</longName>
             <type>1</type>
             <transmittable>1</transmittable>
             <description>Setpoint slew cap (deg/s), the safety armor against a step change.</description>
-            <cDefine>CFG_DFLT_AGR_SLEW</cDefine>
+            <cDefine>CFG_DFLT_AGR_SLEW_MAX_DEG_S</cDefine>
             <editorDecimalsDouble>0</editorDecimalsDouble>
             <editorScale>1</editorScale>
             <editAsPercentage>0</editAsPercentage>
@@ -2589,13 +2589,13 @@ p, li { white-space: pre-wrap; }
             <vTxDoubleScale>100</vTxDoubleScale>
             <suffix> °/s</suffix>
             <vTx>7</vTx>
-        </agr_slew>
-        <agr_clear_min_front_cm>
-            <longName>AGR Clearance Min Front</longName>
+        </agr_slew_max_deg_s>
+        <agr_clear_min_nose_cm>
+            <longName>AGR Clearance Min Nose</longName>
             <type>1</type>
             <transmittable>1</transmittable>
-            <description>Minimum front clearance (cm) before the ratchet holds or retreats. 0 disables the front end. Set 2-3 cm above the physically required clearance for reaction latency.</description>
-            <cDefine>CFG_DFLT_AGR_CLEAR_MIN_FRONT_CM</cDefine>
+            <description>Minimum nose clearance (cm) before the ratchet holds or retreats. 0 disables the nose end. Set 2-3 cm above the physically required clearance for reaction latency.</description>
+            <cDefine>CFG_DFLT_AGR_CLEAR_MIN_NOSE_CM</cDefine>
             <editorDecimalsDouble>1</editorDecimalsDouble>
             <editorScale>1</editorScale>
             <editAsPercentage>0</editAsPercentage>
@@ -2607,13 +2607,13 @@ p, li { white-space: pre-wrap; }
             <vTxDoubleScale>100</vTxDoubleScale>
             <suffix> cm</suffix>
             <vTx>7</vTx>
-        </agr_clear_min_front_cm>
-        <agr_clear_min_rear_cm>
-            <longName>AGR Clearance Min Rear</longName>
+        </agr_clear_min_nose_cm>
+        <agr_clear_min_tail_cm>
+            <longName>AGR Clearance Min Tail</longName>
             <type>1</type>
             <transmittable>1</transmittable>
-            <description>Minimum rear clearance (cm) before the ratchet holds or retreats. 0 disables the rear end. Set 2-3 cm above the physically required clearance for reaction latency.</description>
-            <cDefine>CFG_DFLT_AGR_CLEAR_MIN_REAR_CM</cDefine>
+            <description>Minimum tail clearance (cm) before the ratchet holds or retreats. 0 disables the tail end. Set 2-3 cm above the physically required clearance for reaction latency.</description>
+            <cDefine>CFG_DFLT_AGR_CLEAR_MIN_TAIL_CM</cDefine>
             <editorDecimalsDouble>1</editorDecimalsDouble>
             <editorScale>1</editorScale>
             <editAsPercentage>0</editAsPercentage>
@@ -2625,7 +2625,7 @@ p, li { white-space: pre-wrap; }
             <vTxDoubleScale>100</vTxDoubleScale>
             <suffix> cm</suffix>
             <vTx>7</vTx>
-        </agr_clear_min_rear_cm>
+        </agr_clear_min_tail_cm>
         <agr_cal_zero_mm>
             <longName>AGR Cal Zero Offset</longName>
             <type>1</type>
@@ -2644,12 +2644,12 @@ p, li { white-space: pre-wrap; }
             <suffix> mm</suffix>
             <vTx>7</vTx>
         </agr_cal_zero_mm>
-        <agr_cal_gain>
+        <agr_cal_gain_deg_m>
             <longName>AGR Cal Gain</longName>
             <type>1</type>
             <transmittable>1</transmittable>
             <description>Chord gain (deg per m). Written by agr_cal apply.</description>
-            <cDefine>CFG_DFLT_AGR_CAL_GAIN</cDefine>
+            <cDefine>CFG_DFLT_AGR_CAL_GAIN_DEG_M</cDefine>
             <editorDecimalsDouble>1</editorDecimalsDouble>
             <editorScale>1</editorScale>
             <editAsPercentage>0</editAsPercentage>
@@ -2661,7 +2661,7 @@ p, li { white-space: pre-wrap; }
             <vTxDoubleScale>100</vTxDoubleScale>
             <suffix> °/m</suffix>
             <vTx>7</vTx>
-        </agr_cal_gain>
+        </agr_cal_gain_deg_m>
         <agr_cal_sum_ref_mm>
             <longName>AGR Cal Sum Reference</longName>
             <type>1</type>
@@ -2680,12 +2680,12 @@ p, li { white-space: pre-wrap; }
             <suffix> mm</suffix>
             <vTx>7</vTx>
         </agr_cal_sum_ref_mm>
-        <agr_lag_ms>
-            <longName>AGR Pipeline Lag</longName>
+        <agr_cal_lag_ms>
+            <longName>AGR Cal Pipeline Lag</longName>
             <type>1</type>
             <transmittable>1</transmittable>
             <description>Sensor pipeline latency constant (ms). Written by agr_cal apply.</description>
-            <cDefine>CFG_DFLT_AGR_LAG_MS</cDefine>
+            <cDefine>CFG_DFLT_AGR_CAL_LAG_MS</cDefine>
             <editorDecimalsDouble>1</editorDecimalsDouble>
             <editorScale>1</editorScale>
             <editAsPercentage>0</editAsPercentage>
@@ -2697,13 +2697,13 @@ p, li { white-space: pre-wrap; }
             <vTxDoubleScale>100</vTxDoubleScale>
             <suffix> ms</suffix>
             <vTx>7</vTx>
-        </agr_lag_ms>
-        <agr_mount_angle_front>
-            <longName>AGR Mount Angle Front</longName>
+        </agr_cal_lag_ms>
+        <agr_mount_angle_nose_deg>
+            <longName>AGR Mount Angle Nose</longName>
             <type>1</type>
             <transmittable>1</transmittable>
-            <description>Front beam depression below deck plane, from mount CAD. Prior for calibration.</description>
-            <cDefine>CFG_DFLT_AGR_MOUNT_ANGLE_FRONT</cDefine>
+            <description>Nose beam depression below deck plane, from mount CAD. Prior for calibration.</description>
+            <cDefine>CFG_DFLT_AGR_MOUNT_ANGLE_NOSE_DEG</cDefine>
             <editorDecimalsDouble>1</editorDecimalsDouble>
             <editorScale>1</editorScale>
             <editAsPercentage>0</editAsPercentage>
@@ -2715,13 +2715,13 @@ p, li { white-space: pre-wrap; }
             <vTxDoubleScale>100</vTxDoubleScale>
             <suffix> °</suffix>
             <vTx>7</vTx>
-        </agr_mount_angle_front>
-        <agr_mount_angle_rear>
-            <longName>AGR Mount Angle Rear</longName>
+        </agr_mount_angle_nose_deg>
+        <agr_mount_angle_tail_deg>
+            <longName>AGR Mount Angle Tail</longName>
             <type>1</type>
             <transmittable>1</transmittable>
-            <description>Rear beam depression below deck plane, from mount CAD. Prior for calibration.</description>
-            <cDefine>CFG_DFLT_AGR_MOUNT_ANGLE_REAR</cDefine>
+            <description>Tail beam depression below deck plane, from mount CAD. Prior for calibration.</description>
+            <cDefine>CFG_DFLT_AGR_MOUNT_ANGLE_TAIL_DEG</cDefine>
             <editorDecimalsDouble>1</editorDecimalsDouble>
             <editorScale>1</editorScale>
             <editAsPercentage>0</editAsPercentage>
@@ -2733,7 +2733,7 @@ p, li { white-space: pre-wrap; }
             <vTxDoubleScale>100</vTxDoubleScale>
             <suffix> °</suffix>
             <vTx>7</vTx>
-        </agr_mount_angle_rear>
+        </agr_mount_angle_tail_deg>
         <agr_can_id>
             <longName>AGR CAN ID</longName>
             <type>2</type>
@@ -4477,18 +4477,18 @@ p, li { white-space: pre-wrap; }
         <ser>meta.is_default</ser>
         <ser>agr_strength</ser>
         <ser>agr_filter_m</ser>
-        <ser>agr_deadzone</ser>
-        <ser>agr_clamp_up</ser>
-        <ser>agr_clamp_down</ser>
-        <ser>agr_slew</ser>
-        <ser>agr_clear_min_front_cm</ser>
-        <ser>agr_clear_min_rear_cm</ser>
+        <ser>agr_deadzone_deg</ser>
+        <ser>agr_angle_limit_up_deg</ser>
+        <ser>agr_angle_limit_down_deg</ser>
+        <ser>agr_slew_max_deg_s</ser>
+        <ser>agr_clear_min_nose_cm</ser>
+        <ser>agr_clear_min_tail_cm</ser>
         <ser>agr_cal_zero_mm</ser>
-        <ser>agr_cal_gain</ser>
+        <ser>agr_cal_gain_deg_m</ser>
         <ser>agr_cal_sum_ref_mm</ser>
-        <ser>agr_lag_ms</ser>
-        <ser>agr_mount_angle_front</ser>
-        <ser>agr_mount_angle_rear</ser>
+        <ser>agr_cal_lag_ms</ser>
+        <ser>agr_mount_angle_nose_deg</ser>
+        <ser>agr_mount_angle_tail_deg</ser>
         <ser>agr_can_id</ser>
     </SerOrder>
     <Grouping>
@@ -4581,22 +4581,20 @@ p, li { white-space: pre-wrap; }
                     <param>::sep::Response</param>
                     <param>agr_strength</param>
                     <param>agr_filter_m</param>
-                    <param>agr_deadzone</param>
-                    <param>agr_clamp_up</param>
-                    <param>agr_clamp_down</param>
-                    <param>agr_slew</param>
-                    <param>::sep::Ratchet</param>
-                    <param>agr_clear_min_front_cm</param>
-                    <param>agr_clear_min_rear_cm</param>
+                    <param>agr_deadzone_deg</param>
+                    <param>agr_angle_limit_up_deg</param>
+                    <param>agr_angle_limit_down_deg</param>
+                    <param>agr_slew_max_deg_s</param>
+                    <param>agr_clear_min_nose_cm</param>
+                    <param>agr_clear_min_tail_cm</param>
                     <param>::sep::Calibration</param>
                     <param>agr_cal_zero_mm</param>
-                    <param>agr_cal_gain</param>
+                    <param>agr_cal_gain_deg_m</param>
                     <param>agr_cal_sum_ref_mm</param>
-                    <param>agr_lag_ms</param>
-                    <param>::sep::Mount</param>
-                    <param>agr_mount_angle_front</param>
-                    <param>agr_mount_angle_rear</param>
+                    <param>agr_cal_lag_ms</param>
                     <param>::sep::Sensor</param>
+                    <param>agr_mount_angle_nose_deg</param>
+                    <param>agr_mount_angle_tail_deg</param>
                     <param>agr_can_id</param>
                 </subgroupParams>
             </subgroup>

@@ -26,8 +26,8 @@
 // Configure-time derivations
 // ------------------------------------------------------------------
 
-static float side_ceiling_m(float theta_rad, float flat_range_m, float clamp_toward_deg) {
-    float angle = theta_rad - clamp_toward_deg * AGR_DEG2RAD;
+static float side_ceiling_m(float theta_rad, float flat_range_m, float angle_limit_toward_deg) {
+    float angle = theta_rad - angle_limit_toward_deg * AGR_DEG2RAD;
     if (angle < AGR_MIN_DEPRESSION_RAD) {
         angle = AGR_MIN_DEPRESSION_RAD;
     }
@@ -35,14 +35,14 @@ static float side_ceiling_m(float theta_rad, float flat_range_m, float clamp_tow
 }
 
 void agr_init(AGR *agr) {
-    agr->rx_f_head = 0;
-    agr->rx_f_tail = 0;
-    agr->rx_r_head = 0;
-    agr->rx_r_tail = 0;
-    agr->last_rx_f_tick = 0;
-    agr->last_rx_r_tick = 0;
-    agr->last_counter_f = 0;
-    agr->last_counter_r = 0;
+    agr->rx_nose_head = 0;
+    agr->rx_nose_tail = 0;
+    agr->rx_tail_head = 0;
+    agr->rx_tail_tail = 0;
+    agr->last_rx_nose_tick = 0;
+    agr->last_rx_tail_tick = 0;
+    agr->last_counter_nose = 0;
+    agr->last_counter_tail = 0;
     agr->can_loss_count = 0;
     agr_pitch_ring_init(&agr->pitch_ring);
     agr->have_distance = false;
@@ -63,12 +63,12 @@ void agr_reset(AGR *agr) {
     agr_sfilt_init(&agr->sfilt);
     // NaN, not 0 — a range of 0 reads as "beam touching the ground" and the
     // ratchet would enforce against it before either side has ever reported.
-    agr->r_f_m = NAN;
-    agr->r_r_m = NAN;
+    agr->r_nose_m = NAN;
+    agr->r_tail_m = NAN;
     agr->q_deg = 0.0f;
     agr->gamma_f_deg = 0.0f;
-    agr->c_f_m = 0.0f;
-    agr->c_r_m = 0.0f;
+    agr->c_nose_m = 0.0f;
+    agr->c_tail_m = 0.0f;
     agr->sum_resid_m = 0.0f;
     agr->gates_f = 0.0f;
     agr->setpoint = 0.0f;
@@ -81,31 +81,32 @@ void agr_configure(AGR *agr, const RefloatConfig *config, float frequency) {
     float filter_m = config->agr_filter_m;
     agr->tuning.filter_m = filter_m > 0.0f ? (filter_m < 10.0f ? filter_m : 10.0f) : 0.0f;
 
-    float deadzone = config->agr_deadzone;
+    float deadzone = config->agr_deadzone_deg;
     agr->tuning.deadzone_deg = deadzone > 0.0f ? (deadzone < 5.0f ? deadzone : 5.0f) : 0.0f;
 
-    float clamp_up = config->agr_clamp_up;
-    agr->tuning.clamp_up_deg = clamp_up > 0.0f ? (clamp_up < 15.0f ? clamp_up : 15.0f) : 0.0f;
+    float angle_limit_up = config->agr_angle_limit_up_deg;
+    agr->tuning.angle_limit_up_deg =
+        angle_limit_up > 0.0f ? (angle_limit_up < 15.0f ? angle_limit_up : 15.0f) : 0.0f;
 
-    float clamp_down = config->agr_clamp_down;
-    agr->tuning.clamp_down_deg =
-        clamp_down > 0.0f ? (clamp_down < 15.0f ? clamp_down : 15.0f) : 0.0f;
+    float angle_limit_down = config->agr_angle_limit_down_deg;
+    agr->tuning.angle_limit_down_deg =
+        angle_limit_down > 0.0f ? (angle_limit_down < 15.0f ? angle_limit_down : 15.0f) : 0.0f;
 
-    float slew = config->agr_slew;
-    agr->tuning.slew_deg_s = slew > 1.0f ? (slew < 30.0f ? slew : 30.0f) : 1.0f;
+    float slew_max = config->agr_slew_max_deg_s;
+    agr->tuning.slew_max_deg_s = slew_max > 1.0f ? (slew_max < 30.0f ? slew_max : 30.0f) : 1.0f;
 
     // each end's minimum disables only that end (0 = the ratchet never holds or
     // retreats off this side) — the two are independent, board-fixed, and a
-    // front-0-rear-enforced (or vice versa) split is a supported asymmetric case.
-    float clear_min_f_cm = config->agr_clear_min_front_cm;
-    clear_min_f_cm =
-        clear_min_f_cm > 0.0f ? (clear_min_f_cm < 30.0f ? clear_min_f_cm : 30.0f) : 0.0f;
-    agr->tuning.clear_min_f_m = clear_min_f_cm * 0.01f;
+    // nose-0-tail-enforced (or vice versa) split is a supported asymmetric case.
+    float clear_min_nose_cm = config->agr_clear_min_nose_cm;
+    clear_min_nose_cm =
+        clear_min_nose_cm > 0.0f ? (clear_min_nose_cm < 30.0f ? clear_min_nose_cm : 30.0f) : 0.0f;
+    agr->tuning.clear_min_nose_m = clear_min_nose_cm * 0.01f;
 
-    float clear_min_r_cm = config->agr_clear_min_rear_cm;
-    clear_min_r_cm =
-        clear_min_r_cm > 0.0f ? (clear_min_r_cm < 30.0f ? clear_min_r_cm : 30.0f) : 0.0f;
-    agr->tuning.clear_min_r_m = clear_min_r_cm * 0.01f;
+    float clear_min_tail_cm = config->agr_clear_min_tail_cm;
+    clear_min_tail_cm =
+        clear_min_tail_cm > 0.0f ? (clear_min_tail_cm < 30.0f ? clear_min_tail_cm : 30.0f) : 0.0f;
+    agr->tuning.clear_min_tail_m = clear_min_tail_cm * 0.01f;
 
     // cal/geometry params land inert on NaN, not at a clamp boundary — a boundary
     // is itself an active (wrong) value here, not a safe default. Gain/sum_ref
@@ -118,7 +119,7 @@ void agr_configure(AGR *agr, const RefloatConfig *config, float frequency) {
         : 0.0f;
     agr->cal.zero_m = zero_mm_c * 0.001f;
 
-    float gain = config->agr_cal_gain;
+    float gain = config->agr_cal_gain_deg_m;
     agr->cal.gain_deg_per_m =
         isfinite(gain) ? (gain > 0.0f ? (gain < 50.0f ? gain : 50.0f) : 0.0f) : 0.0f;
 
@@ -136,25 +137,29 @@ void agr_configure(AGR *agr, const RefloatConfig *config, float frequency) {
         agr->cal.sum_ref_m = 0.0f;
     }
 
-    float angle_f = config->agr_mount_angle_front;
-    float angle_f_c =
-        isfinite(angle_f) ? (angle_f > 5.0f ? (angle_f < 45.0f ? angle_f : 45.0f) : 5.0f) : 17.0f;
-    agr->cal.theta_f_rad = angle_f_c * AGR_DEG2RAD;
+    float angle_nose = config->agr_mount_angle_nose_deg;
+    float angle_nose_c = isfinite(angle_nose)
+        ? (angle_nose > 5.0f ? (angle_nose < 45.0f ? angle_nose : 45.0f) : 5.0f)
+        : 17.0f;
+    agr->cal.theta_nose_rad = angle_nose_c * AGR_DEG2RAD;
 
-    float angle_r = config->agr_mount_angle_rear;
-    float angle_r_c =
-        isfinite(angle_r) ? (angle_r > 5.0f ? (angle_r < 45.0f ? angle_r : 45.0f) : 5.0f) : 17.0f;
-    agr->cal.theta_r_rad = angle_r_c * AGR_DEG2RAD;
+    float angle_tail = config->agr_mount_angle_tail_deg;
+    float angle_tail_c = isfinite(angle_tail)
+        ? (angle_tail > 5.0f ? (angle_tail < 45.0f ? angle_tail : 45.0f) : 5.0f)
+        : 17.0f;
+    agr->cal.theta_tail_rad = angle_tail_c * AGR_DEG2RAD;
 
-    float lag_ms = config->agr_lag_ms;
+    float lag_ms = config->agr_cal_lag_ms;
     lag_ms = lag_ms > 0.0f ? (lag_ms < 100.0f ? lag_ms : 100.0f) : 0.0f;
     agr->lag_ticks = lag_ms * frequency / 1000.0f;
     agr->timeout_ticks = (uint32_t) (AGR_STALE_MS * 0.001f * (float) SYSTEM_TICK_RATE_HZ);
 
     float flat_half = agr->cal.sum_ref_m * 0.5f;
-    float ceil_f = side_ceiling_m(agr->cal.theta_f_rad, flat_half, agr->tuning.clamp_up_deg);
-    float ceil_r = side_ceiling_m(agr->cal.theta_r_rad, flat_half, agr->tuning.clamp_down_deg);
-    agr->range_ceiling_m = (ceil_f > ceil_r ? ceil_f : ceil_r) + 1.0f;
+    float ceil_nose =
+        side_ceiling_m(agr->cal.theta_nose_rad, flat_half, agr->tuning.angle_limit_up_deg);
+    float ceil_tail =
+        side_ceiling_m(agr->cal.theta_tail_rad, flat_half, agr->tuning.angle_limit_down_deg);
+    agr->range_ceiling_m = (ceil_nose > ceil_tail ? ceil_nose : ceil_tail) + 1.0f;
 }
 
 // ------------------------------------------------------------------
@@ -173,17 +178,17 @@ bool agr_handle_can_frame(AGR *agr, uint16_t sid_offset, const uint8_t *data, ui
     s.rx_tick = vesc_system_time_ticks();
 
     if (sid_offset == 0) {
-        uint8_t next = (uint8_t) ((agr->rx_f_head + 1) % AGR_RX_RING);
-        agr->rx_f[next] = s;
-        agr->rx_f_head = next;
-        agr->last_rx_f_tick = s.rx_tick;
+        uint8_t next = (uint8_t) ((agr->rx_nose_head + 1) % AGR_RX_RING);
+        agr->rx_nose[next] = s;
+        agr->rx_nose_head = next;
+        agr->last_rx_nose_tick = s.rx_tick;
         return true;
     }
     if (sid_offset == 1) {
-        uint8_t next = (uint8_t) ((agr->rx_r_head + 1) % AGR_RX_RING);
-        agr->rx_r[next] = s;
-        agr->rx_r_head = next;
-        agr->last_rx_r_tick = s.rx_tick;
+        uint8_t next = (uint8_t) ((agr->rx_tail_head + 1) % AGR_RX_RING);
+        agr->rx_tail[next] = s;
+        agr->rx_tail_head = next;
+        agr->last_rx_tail_tick = s.rx_tick;
         return true;
     }
     return false;
@@ -204,16 +209,16 @@ void agr_handle_health_frame(AGR *agr, const uint8_t *data, uint8_t len) {
 // The tick
 // ------------------------------------------------------------------
 
-static float drain_ring(AGR *agr, bool front, float pitch_lagged_rad) {
-    volatile AgrRawSample *rx = front ? agr->rx_f : agr->rx_r;
-    volatile uint8_t *head = front ? &agr->rx_f_head : &agr->rx_r_head;
-    uint8_t *tail = front ? &agr->rx_f_tail : &agr->rx_r_tail;
-    uint8_t *last_counter = front ? &agr->last_counter_f : &agr->last_counter_r;
+static float drain_ring(AGR *agr, bool nose, float pitch_lagged_rad) {
+    volatile AgrRawSample *rx = nose ? agr->rx_nose : agr->rx_tail;
+    volatile uint8_t *head = nose ? &agr->rx_nose_head : &agr->rx_tail_head;
+    uint8_t *tail = nose ? &agr->rx_nose_tail : &agr->rx_tail_tail;
+    uint8_t *last_counter = nose ? &agr->last_counter_nose : &agr->last_counter_tail;
     // beam-above-ground is relative to gravity, not the static CAD mount angle:
     // the board's own pitch tilts each beam's true depression by the same angle
-    // it tilts the deck, front and rear in opposite directions.
-    float theta =
-        front ? agr->cal.theta_f_rad - pitch_lagged_rad : agr->cal.theta_r_rad + pitch_lagged_rad;
+    // it tilts the deck, nose and tail in opposite directions.
+    float theta = nose ? agr->cal.theta_nose_rad - pitch_lagged_rad
+                       : agr->cal.theta_tail_rad + pitch_lagged_rad;
 
     float newest = NAN;
     while (*tail != *head) {
@@ -221,10 +226,10 @@ static float drain_ring(AGR *agr, bool front, float pitch_lagged_rad) {
         AgrRawSample s = rx[*tail];
 
         bool sane = agr_sample_sane(s.range_mm, theta, agr->range_ceiling_m);
-        agr_ptrust_sample(&agr->trust, front, sane);
+        agr_ptrust_sample(&agr->trust, nose, sane);
 
         uint8_t expected = (uint8_t) (*last_counter + 1);
-        uint8_t n = front ? agr->trust.bits_f_n : agr->trust.bits_r_n;
+        uint8_t n = nose ? agr->trust.bits_nose_n : agr->trust.bits_tail_n;
         if (n > 1 && s.counter != expected) {
             agr->can_loss_count += (uint8_t) (s.counter - expected);
         }
@@ -260,7 +265,9 @@ static void cal_feed_tick(AGR *agr, float dt) {
         float lag_ticks = (float) k * AGR_CAL_LAG_STEP_MS * ticks_per_ms;
         hist[k] = agr_pitch_ring_at(&agr->pitch_ring, lag_ticks) * AGR_RAD2DEG;
     }
-    agr_cal_feed(&agr->cal_state, hist, agr->r_f_m - agr->r_r_m, agr->r_f_m + agr->r_r_m);
+    agr_cal_feed(
+        &agr->cal_state, hist, agr->r_nose_m - agr->r_tail_m, agr->r_nose_m + agr->r_tail_m
+    );
 }
 
 void agr_update(AGR *agr, const MotorData *motor, const IMU *imu, const Time *time, float dt) {
@@ -270,39 +277,39 @@ void agr_update(AGR *agr, const MotorData *motor, const IMU *imu, const Time *ti
     // beam-above-ground check below AND feeds gamma further down.
     float pitch_lagged_rad = agr_pitch_ring_at(&agr->pitch_ring, agr->lag_ticks);
 
-    float r_f = drain_ring(agr, true, pitch_lagged_rad);
-    float r_r = drain_ring(agr, false, pitch_lagged_rad);
+    float r_nose = drain_ring(agr, true, pitch_lagged_rad);
+    float r_tail = drain_ring(agr, false, pitch_lagged_rad);
     // signed: a frame stamped newer than the latched tick (rx race with this read)
     // must read as fresh, not wrap into an enormous unsigned age.
-    bool link_f = (int32_t) (time->now - agr->last_rx_f_tick) < (int32_t) agr->timeout_ticks;
-    bool link_r = (int32_t) (time->now - agr->last_rx_r_tick) < (int32_t) agr->timeout_ticks;
+    bool link_nose = (int32_t) (time->now - agr->last_rx_nose_tick) < (int32_t) agr->timeout_ticks;
+    bool link_tail = (int32_t) (time->now - agr->last_rx_tail_tick) < (int32_t) agr->timeout_ticks;
 
-    if (!isnan(r_f)) {
-        agr->r_f_m = r_f;
+    if (!isnan(r_nose)) {
+        agr->r_nose_m = r_nose;
     }
-    if (!isnan(r_r)) {
-        agr->r_r_m = r_r;
+    if (!isnan(r_tail)) {
+        agr->r_tail_m = r_tail;
     }
 
-    agr->q_deg = agr_chord_q_deg(&agr->cal, agr->r_f_m, agr->r_r_m);
-    agr->sum_resid_m = agr_chord_sum_resid_m(&agr->cal, agr->r_f_m, agr->r_r_m);
+    agr->q_deg = agr_chord_q_deg(&agr->cal, agr->r_nose_m, agr->r_tail_m);
+    agr->sum_resid_m = agr_chord_sum_resid_m(&agr->cal, agr->r_nose_m, agr->r_tail_m);
     // clearance/tracking fall back to q̂=0 (deck-parallel) whenever the pair isn't
     // both present yet — q̂ itself is honestly NaN in that window (telemetry
     // above), but a side that does have a range still wants a finite, if
     // approximate, read rather than poisoning everything downstream with NaN.
     float geom_q_deg = isnan(agr->q_deg) ? 0.0f : agr->q_deg;
-    agr->c_f_m = agr_clearance_m(agr->r_f_m, agr->cal.theta_f_rad, geom_q_deg, true);
-    agr->c_r_m = agr_clearance_m(agr->r_r_m, agr->cal.theta_r_rad, geom_q_deg, false);
+    agr->c_nose_m = agr_clearance_m(agr->r_nose_m, agr->cal.theta_nose_rad, geom_q_deg, true);
+    agr->c_tail_m = agr_clearance_m(agr->r_tail_m, agr->cal.theta_tail_rad, geom_q_deg, false);
 
     float ds_m = odometry_delta_m(agr, motor);
-    agr_ptrust_update(&agr->trust, link_f, link_r, agr->sum_resid_m, ds_m);
+    agr_ptrust_update(&agr->trust, link_nose, link_tail, agr->sum_resid_m, ds_m);
 
     // a side "has" clearance only while it holds a finite range, its link is up,
     // AND its own valid gate is up — a blind-but-linked beam holds its last sane
     // range forever, and that frozen range must not keep reading as an active
     // reason to enforce the ratchet.
-    bool have_f = isfinite(agr->r_f_m) && link_f && agr->trust.valid_f_ok;
-    bool have_r = isfinite(agr->r_r_m) && link_r && agr->trust.valid_r_ok;
+    bool have_nose = isfinite(agr->r_nose_m) && link_nose && agr->trust.valid_nose_ok;
+    bool have_tail = isfinite(agr->r_tail_m) && link_tail && agr->trust.valid_tail_ok;
 
     float pitch_deg = pitch_lagged_rad * AGR_RAD2DEG;
     float gamma_deg = pitch_deg - geom_q_deg;
@@ -311,27 +318,34 @@ void agr_update(AGR *agr, const MotorData *motor, const IMU *imu, const Time *ti
     );
 
     float raw = agr->tuning.strength * agr_deadzone_deg(agr->gamma_f_deg, agr->tuning.deadzone_deg);
-    raw = raw > -agr->tuning.clamp_down_deg
-        ? (raw < agr->tuning.clamp_up_deg ? raw : agr->tuning.clamp_up_deg)
-        : -agr->tuning.clamp_down_deg;
+    raw = raw > -agr->tuning.angle_limit_down_deg
+        ? (raw < agr->tuning.angle_limit_up_deg ? raw : agr->tuning.angle_limit_up_deg)
+        : -agr->tuning.angle_limit_down_deg;
 
     float sp_prev = agr->setpoint;
-    float slew_step_deg = agr->tuning.slew_deg_s * dt;
+    float slew_step_deg = agr->tuning.slew_max_deg_s * dt;
     agr_slewf(&agr->setpoint, raw, slew_step_deg);
 
     agr->setpoint = agr_ratchet_apply(
-        agr->setpoint, sp_prev, agr->c_f_m, agr->c_r_m, have_f, have_r, &agr->tuning, slew_step_deg
+        agr->setpoint,
+        sp_prev,
+        agr->c_nose_m,
+        agr->c_tail_m,
+        have_nose,
+        have_tail,
+        &agr->tuning,
+        slew_step_deg
     );
 
-    agr->gates_f = (float) ((agr->trust.link_f_ok ? 1 : 0) | (agr->trust.link_r_ok ? 2 : 0) |
-                            (agr->trust.valid_f_ok ? 4 : 0) | (agr->trust.valid_r_ok ? 8 : 0) |
-                            (agr->trust.pair_ok ? 16 : 0));
+    agr->gates_f = (float) ((agr->trust.link_nose_ok ? 1 : 0) | (agr->trust.link_tail_ok ? 2 : 0) |
+                            (agr->trust.valid_nose_ok ? 4 : 0) |
+                            (agr->trust.valid_tail_ok ? 8 : 0) | (agr->trust.pair_ok ? 16 : 0));
 
     // gate on a freshly-drained sane pair this tick, not the held values — the
     // main loop runs ~5x the ~100 Hz frame rate, and feeding the held pair every
     // tick both inflates n against AGR_CAL_MIN_N and pairs moving pitch with a
     // frozen range for 4 of every 5 ticks.
-    if (agr->cal_running && !isnan(r_f) && !isnan(r_r)) {
+    if (agr->cal_running && !isnan(r_nose) && !isnan(r_tail)) {
         cal_feed_tick(agr, dt);
     }
 }

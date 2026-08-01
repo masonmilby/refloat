@@ -57,8 +57,8 @@
     S(agr.q_deg, "agr.q")                                                                          \
     S(agr.gamma_f_deg, "agr.grade")                                                                \
     S(agr.gates_f, "agr.gates")                                                                    \
-    R(agr.c_f_m, "agr.clear_f")                                                                    \
-    R(agr.c_r_m, "agr.clear_r")                                                                    \
+    R(agr.c_nose_m, "agr.clear_nose")                                                              \
+    R(agr.c_tail_m, "agr.clear_tail")                                                              \
     R(agr.sum_resid_m, "agr.sum_resid")                                                            \
     R(agr.node_cfg_crc, "agr.node_crc")
 
