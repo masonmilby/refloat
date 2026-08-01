@@ -311,6 +311,18 @@ int main(void) {
         CHECK(fabsf(f.cal.theta_r_rad - 17.0f * AGR_DEG2RAD) < 1e-6f);
     }
 
+    // band has one landing left for a zero config value: 1 cm, not 0 — a zero
+    // band was an undocumented second way to disable the floor stage (division
+    // by band_m in agr_floor_bounds); agr_floor_cm is the floor's only disable.
+    {
+        AGR n;
+        RefloatConfig band_cfg = cfg;
+        band_cfg.agr_band_cm = 0.0f;
+        agr_init(&n);
+        agr_configure(&n, &band_cfg, 500.0f);
+        CHECK(n.tuning.band_m == 0.01f);
+    }
+
     // gain <= 0 means uncalibrated: sum_ref must land at 0 alongside it so the
     // pair gate refuses trust even when sum_ref was independently configured to
     // a plausible flat-floor value (PROBE1: gain=0, sum_ref=1080mm, nonzero

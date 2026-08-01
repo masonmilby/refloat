@@ -2612,13 +2612,13 @@ p, li { white-space: pre-wrap; }
             <longName>AGR Floor Band</longName>
             <type>1</type>
             <transmittable>1</transmittable>
-            <description>Clearance floor transition band above the floor height (cm).</description>
+            <description>Clearance floor transition band above the floor height (cm). Minimum 1 — agr_floor_cm alone disables the floor.</description>
             <cDefine>CFG_DFLT_AGR_BAND_CM</cDefine>
             <editorDecimalsDouble>1</editorDecimalsDouble>
             <editorScale>1</editorScale>
             <editAsPercentage>0</editAsPercentage>
             <maxDouble>30</maxDouble>
-            <minDouble>0</minDouble>
+            <minDouble>1</minDouble>
             <showDisplay>0</showDisplay>
             <stepDouble>0.5</stepDouble>
             <valDouble>5</valDouble>

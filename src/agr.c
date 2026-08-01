@@ -98,9 +98,13 @@ void agr_configure(AGR *agr, const RefloatConfig *config, float frequency) {
     floor_cm = floor_cm > 0.0f ? (floor_cm < 30.0f ? floor_cm : 30.0f) : 0.0f;
     agr->tuning.floor_m = floor_cm * 0.01f;
 
+    // a zero band was an undocumented second way to bypass the floor stage
+    // (agr_floor_bounds divides by it); agr_floor_cm is the floor's one disable,
+    // so band lands at the same 1 cm minimum whether configured too low or NaN.
     float band_cm = config->agr_band_cm;
-    band_cm = band_cm > 0.0f ? (band_cm < 30.0f ? band_cm : 30.0f) : 0.0f;
-    agr->tuning.band_m = band_cm * 0.01f;
+    float band_cm_c =
+        isfinite(band_cm) ? (band_cm > 1.0f ? (band_cm < 30.0f ? band_cm : 30.0f) : 1.0f) : 1.0f;
+    agr->tuning.band_m = band_cm_c * 0.01f;
 
     // cal/geometry params land inert on NaN, not at a clamp boundary — a boundary
     // is itself an active (wrong) value here, not a safe default. Gain/sum_ref
