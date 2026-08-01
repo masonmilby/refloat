@@ -103,9 +103,14 @@ void agr_ptrust_update(AgrPairTrust *t, bool link_f, bool link_r, float sum_resi
         t->pair_dev_m += ds_m;
     } else {
         t->pair_dev_m -= 2.0f * ds_m;
-        if (t->pair_dev_m < 0.0f) {
-            t->pair_dev_m = 0.0f;
-        }
+    }
+    // bounded both ways: 0 floors it (already trusted, no debt to repay), 2×trip
+    // caps it — an arbitrarily long deviation must not need proportionally more
+    // clean distance than the trip itself to re-arm.
+    if (t->pair_dev_m < 0.0f) {
+        t->pair_dev_m = 0.0f;
+    } else if (t->pair_dev_m > 2.0f * AGR_PAIR_TRIP_M) {
+        t->pair_dev_m = 2.0f * AGR_PAIR_TRIP_M;
     }
     if (t->pair_ok) {
         t->pair_ok = t->pair_dev_m < AGR_PAIR_TRIP_M;

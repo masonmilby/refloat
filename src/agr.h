@@ -74,14 +74,7 @@ typedef struct {
 void agr_init(AGR *agr);
 void agr_reset(AGR *agr);
 void agr_configure(AGR *agr, const RefloatConfig *config, float frequency);
-void agr_update(
-    AGR *agr,
-    const MotorData *motor,
-    const IMU *imu,
-    const Time *time,
-    const RefloatConfig *config,
-    float dt
-);
+void agr_update(AGR *agr, const MotorData *motor, const IMU *imu, const Time *time, float dt);
 void agr_winddown(AGR *agr);
 bool agr_handle_can_frame(AGR *agr, uint16_t sid_offset, const uint8_t *data, uint8_t len);
 void agr_handle_health_frame(AGR *agr, const uint8_t *data, uint8_t len);

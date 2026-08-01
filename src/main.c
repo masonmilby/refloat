@@ -933,7 +933,7 @@ static void refloat_thd(void *arg) {
                 if (d->state.wheelslip) {
                     agr_winddown(&d->agr);
                 } else {
-                    agr_update(&d->agr, &d->motor, &d->imu, &d->time, &d->float_conf, dt);
+                    agr_update(&d->agr, &d->motor, &d->imu, &d->time, dt);
                 }
 
                 d->setpoint += d->noseangling_interpolated;
@@ -955,7 +955,7 @@ static void refloat_thd(void *arg) {
         case (STATE_READY):
             // run AGR in READY too so trust/fade/telemetry stay live; its
             // setpoint is only consumed in RUNNING and is reset on engage
-            agr_update(&d->agr, &d->motor, &d->imu, &d->time, &d->float_conf, dt);
+            agr_update(&d->agr, &d->motor, &d->imu, &d->time, dt);
             if (d->state.mode == MODE_FLYWHEEL) {
                 if (d->flywheel_abort || d->footpad.state != FS_NONE) {
                     flywheel_stop(d);
@@ -1468,6 +1468,7 @@ static void cmd_handtest(Data *d, unsigned char *cfg) {
         d->float_conf.atr_strength_up = 0;
         d->float_conf.atr_strength_down = 0;
         d->float_conf.agr_strength = 0;
+        d->float_conf.agr_floor_cm = 0;
         d->float_conf.turntilt_strength = 0;
         d->float_conf.tiltback_constant = 0;
         d->float_conf.tiltback_variable = 0;
@@ -1930,6 +1931,7 @@ static void cmd_flywheel_toggle(Data *d, unsigned char *cfg, int len) {
     d->float_conf.atr_strength_up = 0;
     d->float_conf.atr_strength_down = 0;
     d->float_conf.agr_strength = 0;
+    d->float_conf.agr_floor_cm = 0;
     d->float_conf.turntilt_strength = 0;
     d->float_conf.tiltback_constant = 0;
     d->float_conf.tiltback_variable = 0;
@@ -2711,7 +2713,7 @@ static void stop(void *arg) {
 
 static bool can_sid_callback(uint32_t id, uint8_t *data, uint8_t len) {
     Data *d = (Data *) ARG;
-    if (id == d->float_conf.agr_can_id || id == d->float_conf.agr_can_id + 1) {
+    if (id == d->float_conf.agr_can_id || id == (uint32_t) (d->float_conf.agr_can_id + 1)) {
         return agr_handle_can_frame(&d->agr, id - d->float_conf.agr_can_id, data, len);
     }
     if (id == (uint32_t) (d->float_conf.agr_can_id + 8)) {

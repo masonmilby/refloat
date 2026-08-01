@@ -74,15 +74,22 @@ AgrCalFit agr_cal_solve(const AgrCalState *s) {
             best_icept = icept;
         }
     }
-    f.span_deg = s->pitch_max_deg - s->pitch_min_deg;
-    if (best < 0 || best_slope == 0.0f) {
+    // a never-fed state leaves the sentinel min/max untouched — report a span of
+    // 0, not their raw (and enormous) difference.
+    f.span_deg = s->pitch_min_deg <= s->pitch_max_deg ? s->pitch_max_deg - s->pitch_min_deg : 0.0f;
+    if (best < 0) {
         return f;
     }
     f.r2 = best_r2;
     f.lag_ms = (float) best * AGR_CAL_LAG_STEP_MS;
+    f.sum_ref_m = s->sum_n > 0 ? s->sum_acc / (float) s->sum_n : 0.0f;
+    // a non-positive slope would invert or null the gain it produces — refuse
+    // acceptance rather than land a wrong-signed or infinite gain.
+    if (best_slope <= 0.0f) {
+        return f;
+    }
     f.gain_deg_per_m = 1.0f / best_slope;
     f.zero_m = best_icept;
-    f.sum_ref_m = s->sum_n > 0 ? s->sum_acc / (float) s->sum_n : 0.0f;
     f.accepted = best_r2 >= AGR_CAL_MIN_R2 && f.span_deg >= AGR_CAL_MIN_SPAN_DEG && s->sum_n > 0;
     return f;
 }

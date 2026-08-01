@@ -57,5 +57,21 @@ int main(void) {
     // link loss is immediate
     agr_ptrust_update(&t, true, false, 0.0f, 0.01f);
     CHECK(!t.link_r_ok && !t.trusted);
+
+    // drawdown must not scale with how long the deviation ran: 200 m of
+    // sustained deviation caps pair_dev_m at 2x the trip distance, not a debt
+    // proportional to the excursion — otherwise a since-cleared occlusion
+    // demands an ever-longer clean stretch to re-arm.
+    AgrPairTrust u;
+    agr_ptrust_init(&u);
+    for (int i = 0; i < 20000; i++) {  // 200 m at 0.01 m/tick, far past the trip
+        agr_ptrust_update(&u, true, true, 0.8f, 0.01f);
+    }
+    CHECK(!u.pair_ok);
+    for (int i = 0; i < 100; i++) {  // ~1 m of clean travel
+        agr_ptrust_update(&u, true, true, 0.0f, 0.01f);
+    }
+    CHECK(u.pair_ok);
+
     return t_done("test_trust");
 }

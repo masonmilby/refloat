@@ -20,8 +20,12 @@
 
 #include <math.h>
 
-// synthetic board: true zero 18 mm, true gain 8.0 deg/m, true lag 12 ms (3 steps)
-static void rock(AgrCalState *s, int cycles, float noise_amp, unsigned *seed, float amp) {
+// synthetic board: true zero 18 mm, true gain 8.0 deg/m, true lag 12 ms (3 steps).
+// slope_sign flips the diff/pitch correlation — -1.0f simulates a front/rear
+// swap or an inverted wiring sense, still with a clean, wide-span rock.
+static void rock(
+    AgrCalState *s, int cycles, float noise_amp, unsigned *seed, float amp, float slope_sign
+) {
     float hist[AGR_CAL_LAGS + 3] = {0};
     for (int i = 0; i < cycles * 100; i++) {
         float ph = amp * sinf((float) i * 0.0628f);  // ±amp° rock, ~1 Hz at 100 Hz feed
@@ -35,7 +39,7 @@ static void rock(AgrCalState *s, int cycles, float noise_amp, unsigned *seed, fl
             *seed = *seed * 1103515245u + 12345u;
             noise = noise_amp * ((float) ((*seed >> 16) & 0x7FFF) / 16384.0f - 1.0f);
         }
-        float diff = 0.018f + pitch_lagged / 8.0f + noise;
+        float diff = 0.018f + slope_sign * pitch_lagged / 8.0f + noise;
         float sum = 1.081f + noise;
         agr_cal_feed(s, hist, diff, sum);
     }
@@ -45,7 +49,7 @@ int main(void) {
     unsigned seed = 1;
     AgrCalState s;
     agr_cal_init(&s);
-    rock(&s, 10, 0.005f, &seed, 5.0f);  // 0.5 cm repeatability-class noise
+    rock(&s, 10, 0.005f, &seed, 5.0f, 1.0f);  // 0.5 cm repeatability-class noise
     AgrCalFit f = agr_cal_solve(&s);
     CHECK(f.accepted);
     CHECK(fabsf(f.zero_m - 0.018f) < 0.003f);
@@ -57,7 +61,7 @@ int main(void) {
     // 0.98 gate against this rock's ±0.6 m diff swing; 0.20 lands r² ≈ 0.94)
     AgrCalState bad;
     agr_cal_init(&bad);
-    rock(&bad, 10, 0.20f, &seed, 5.0f);
+    rock(&bad, 10, 0.20f, &seed, 5.0f, 1.0f);
     AgrCalFit fb = agr_cal_solve(&bad);
     CHECK(!fb.accepted);
 
@@ -65,10 +69,28 @@ int main(void) {
     // With clean noise, r² and sample count pass, but span gate rejects.
     AgrCalState narrow;
     agr_cal_init(&narrow);
-    rock(&narrow, 10, 0.005f, &seed, 2.0f);
+    rock(&narrow, 10, 0.005f, &seed, 2.0f, 1.0f);
     AgrCalFit fs = agr_cal_solve(&narrow);
     CHECK(!fs.accepted);
     CHECK(fs.span_deg < 6.0f && fs.r2 >= 0.98f);  // pins the refusal on the span gate specifically
+
+    // refusal: an inverted diff/pitch correlation (front/rear swapped, or a
+    // sign-flipped wiring sense) must refuse even with clean noise and full
+    // span — r² and span alone can't tell a real fit from an inverted one.
+    AgrCalState inv;
+    agr_cal_init(&inv);
+    rock(&inv, 10, 0.005f, &seed, 5.0f, -1.0f);
+    AgrCalFit fi = agr_cal_solve(&inv);
+    CHECK(!fi.accepted);
+    CHECK(fi.r2 >= 0.98f && fi.span_deg >= 6.0f);  // pins the refusal on the slope-sign check
+
+    // never-fed state: the sentinel pitch_min/max (1e9/-1e9) must not surface as
+    // a raw span of -2e9 — agr_cal status prints span_deg straight from this fit.
+    AgrCalState empty;
+    agr_cal_init(&empty);
+    AgrCalFit fe = agr_cal_solve(&empty);
+    CHECK(fe.span_deg == 0.0f);
+    CHECK(!fe.accepted);
 
     return t_done("test_cal");
 }

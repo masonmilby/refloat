@@ -66,7 +66,7 @@ int main(void) {
         feed(&a, 0, 540, (uint8_t) i);
         feed(&a, 1, 540, (uint8_t) i);
         advance_distance(0.01f);
-        agr_update(&a, &motor, &imu, &tm, &cfg, 0.002f);
+        agr_update(&a, &motor, &imu, &tm, 0.002f);
     }
     CHECK(a.gates_f == 31.0f);
     CHECK(fabsf(a.setpoint) < 0.1f);
@@ -77,7 +77,7 @@ int main(void) {
         feed(&a, 0, 540, (uint8_t) i);
         feed(&a, 1, 700, (uint8_t) i);
         advance_distance(0.01f);
-        agr_update(&a, &motor, &imu, &tm, &cfg, 0.002f);
+        agr_update(&a, &motor, &imu, &tm, 0.002f);
     }
     float expect = 0.5f * (0.160f * 8.5f);  // strength · |q̂| (pitch stubbed level)
     CHECK(a.setpoint > expect * 0.8f && a.setpoint <= expect + 0.01f);
@@ -94,7 +94,7 @@ int main(void) {
             feed(&d, 0, 540, (uint8_t) i);
             feed(&d, 1, 540, (uint8_t) i);
             advance_distance(0.01f);
-            agr_update(&d, &motor, &imu, &tm, &cfg, 0.002f);
+            agr_update(&d, &motor, &imu, &tm, 0.002f);
         }
         float pitch_expect = 0.5f * 2.0f;  // strength · pitch_deg (q̂ = 0)
         CHECK(d.setpoint > pitch_expect * 0.8f && d.setpoint <= pitch_expect + 0.01f);
@@ -115,23 +115,51 @@ int main(void) {
             feed(&e, 0, 540, (uint8_t) i);
             feed(&e, 1, 540, (uint8_t) i);
             advance_distance(0.01f);
-            agr_update(&e, &motor, &imu, &tm, &lag_cfg, 0.002f);
+            agr_update(&e, &motor, &imu, &tm, 0.002f);
         }
         imu.pitch = 4.0f;  // step
         for (int i = 0; i < 3; i++) {  // still inside the lag window
             feed(&e, 0, 540, (uint8_t) i);
             feed(&e, 1, 540, (uint8_t) i);
             advance_distance(0.01f);
-            agr_update(&e, &motor, &imu, &tm, &lag_cfg, 0.002f);
+            agr_update(&e, &motor, &imu, &tm, 0.002f);
         }
         CHECK(fabsf(e.gamma_f_deg) < 0.05f);  // lagged read hasn't seen the step yet
         for (int i = 0; i < 2000; i++) {  // well past the lag; the step must land
             feed(&e, 0, 540, (uint8_t) i);
             feed(&e, 1, 540, (uint8_t) i);
             advance_distance(0.01f);
-            agr_update(&e, &motor, &imu, &tm, &lag_cfg, 0.002f);
+            agr_update(&e, &motor, &imu, &tm, 0.002f);
         }
         CHECK(e.gamma_f_deg > 3.0f);
+        imu.pitch = 0.0f;
+    }
+
+    // beam-above-ground uses the LAGGED pitch, not the static mount angle: an
+    // established front beam must go insane once an extreme, settled deck pitch
+    // pulls its effective depression (theta_f − pitch) below the 2° floor, even
+    // though the static 17° mount angle alone would still read as sane.
+    {
+        AGR h;
+        agr_init(&h);
+        agr_configure(&h, &cfg, 500.0f);
+        for (int i = 0; i < 200; i++) {  // establish valid_f_ok at level pitch
+            feed(&h, 0, 540, (uint8_t) i);
+            feed(&h, 1, 540, (uint8_t) i);
+            advance_distance(0.01f);
+            agr_update(&h, &motor, &imu, &tm, 0.002f);
+        }
+        CHECK(((uint32_t) h.gates_f & 4u) != 0u);  // valid_f established
+
+        imu.pitch = 20.0f;  // extreme, settled pitch: theta_f(17°) − pitch(20°) < 2°
+        for (int i = 0; i < 200; i++) {  // past the lag; window turns over
+            feed(&h, 0, 540, (uint8_t) i);
+            feed(&h, 1, 540, (uint8_t) i);
+            advance_distance(0.01f);
+            agr_update(&h, &motor, &imu, &tm, 0.002f);
+        }
+        CHECK(((uint32_t) h.gates_f & 4u) == 0u);  // valid_f collapses
+        CHECK(((uint32_t) h.gates_f & 8u) != 0u);  // valid_r unaffected (theta_r + pitch opens up)
         imu.pitch = 0.0f;
     }
 
@@ -140,7 +168,7 @@ int main(void) {
         feed(&a, 0, 540, (uint8_t) i);
         advance_time_past_timeout();
         advance_distance(0.01f);
-        agr_update(&a, &motor, &imu, &tm, &cfg, 0.002f);
+        agr_update(&a, &motor, &imu, &tm, 0.002f);
     }
     CHECK(((uint32_t) a.gates_f & 2u) == 0u);
     CHECK(fabsf(a.setpoint) < 0.2f);
@@ -162,7 +190,7 @@ int main(void) {
         agr_init(&b);
         agr_configure(&b, &cfg, 500.0f);
         feed(&b, 0, 540, 0);
-        agr_update(&b, &motor, &imu, &tm, &cfg, 0.002f);
+        agr_update(&b, &motor, &imu, &tm, 0.002f);
         CHECK(fabsf(b.setpoint) < 0.1f);
     }
 
@@ -170,13 +198,13 @@ int main(void) {
         feed(&a, 0, 540, (uint8_t) i);
         feed(&a, 1, 220, (uint8_t) i);
         advance_distance(0.01f);
-        agr_update(&a, &motor, &imu, &tm, &cfg, 0.002f);
+        agr_update(&a, &motor, &imu, &tm, 0.002f);
     }
     for (int i = 0; i < 4000; i++) {  // front dies; tracking unwinds; floor holds
         feed(&a, 1, 220, (uint8_t) i);
         advance_time_past_timeout();
         advance_distance(0.01f);
-        agr_update(&a, &motor, &imu, &tm, &cfg, 0.002f);
+        agr_update(&a, &motor, &imu, &tm, 0.002f);
     }
     CHECK(a.setpoint < -0.4f);  // without the floor stage this ends ≈ 0
 
@@ -186,10 +214,44 @@ int main(void) {
     for (int i = 0; i < 4000; i++) {
         advance_time_past_timeout();
         advance_distance(0.01f);
-        agr_update(&a, &motor, &imu, &tm, &cfg, 0.002f);
+        agr_update(&a, &motor, &imu, &tm, 0.002f);
     }
     CHECK(((uint32_t) a.gates_f & 2u) == 0u);
     CHECK(a.setpoint > -0.2f);
+
+    // blind-but-linked beam: a beam that stops validating must release the
+    // floor's hold even while its link stays up — a frozen-but-still-linked
+    // range must not keep reading as an active reason to push. Front is already
+    // dead (link down, from above); now rear goes sentinel-only without ever
+    // losing link, isolating the fix from the link-loss case just proved.
+    {
+        AGR k;
+        agr_init(&k);
+        agr_configure(&k, &cfg, 500.0f);
+        restore_time();
+        for (int i = 0; i < 500; i++) {  // establish the pair and trust
+            feed(&k, 0, 540, (uint8_t) i);
+            feed(&k, 1, 220, (uint8_t) i);
+            advance_distance(0.01f);
+            agr_update(&k, &motor, &imu, &tm, 0.002f);
+        }
+        for (int i = 0; i < 4000; i++) {  // front dies; tracking unwinds; floor holds on rear alone
+            feed(&k, 1, 220, (uint8_t) i);
+            advance_time_past_timeout();
+            advance_distance(0.01f);
+            agr_update(&k, &motor, &imu, &tm, 0.002f);
+        }
+        CHECK(k.setpoint < -0.4f);  // floor push established, purely off c_r
+
+        for (int i = 0; i < 300; i++) {  // rear now sentinel-only; link stays up throughout
+            feed(&k, 1, AGR_NO_RETURN, (uint8_t) i);
+            advance_distance(0.01f);
+            agr_update(&k, &motor, &imu, &tm, 0.002f);
+        }
+        CHECK(((uint32_t) k.gates_f & 2u) != 0u);  // link_r is still up (never timed out)
+        CHECK(((uint32_t) k.gates_f & 8u) == 0u);  // valid_r has collapsed
+        CHECK(k.setpoint > -0.2f);  // the push releases toward corridor-free at slew rate
+    }
 
     // signed link-age guard: a frame stamped newer than "now" (rx race between
     // the CAN handler latching the tick and this read) must still read as
@@ -204,7 +266,7 @@ int main(void) {
         c.last_rx_f_tick = 5;  // race: stamped newer than the "now" below
         tm.now = 0;
         host_now_ticks = 0;
-        agr_update(&c, &motor, &imu, &tm, &cfg, 0.002f);
+        agr_update(&c, &motor, &imu, &tm, 0.002f);
         CHECK(((uint32_t) c.gates_f & 1u) != 0u);
     }
     restore_time();
@@ -224,7 +286,7 @@ int main(void) {
                 fed_ticks++;
             }
             advance_distance(0.01f);
-            agr_update(&g, &motor, &imu, &tm, &cfg, 0.002f);
+            agr_update(&g, &motor, &imu, &tm, 0.002f);
         }
         CHECK(g.cal_state.acc[0].n == (uint32_t) fed_ticks);
     }
@@ -247,6 +309,31 @@ int main(void) {
         CHECK(f.cal.sum_ref_m == 0.0f);
         CHECK(fabsf(f.cal.theta_f_rad - 17.0f * AGR_DEG2RAD) < 1e-6f);
         CHECK(fabsf(f.cal.theta_r_rad - 17.0f * AGR_DEG2RAD) < 1e-6f);
+    }
+
+    // gain <= 0 means uncalibrated: sum_ref must land at 0 alongside it so the
+    // pair gate refuses trust even when sum_ref was independently configured to
+    // a plausible flat-floor value (PROBE1: gain=0, sum_ref=1080mm, nonzero
+    // pitch — the chord path must go dark, not track raw pitch as if q̂ = 0 grade).
+    {
+        AGR p;
+        RefloatConfig probe_cfg = cfg;
+        probe_cfg.agr_cal_gain = 0.0f;
+        probe_cfg.agr_cal_sum_ref_mm = 1080.0f;
+        probe_cfg.agr_floor_cm = 0.0f;  // isolate the chord/trust path from the floor
+        agr_init(&p);
+        agr_configure(&p, &probe_cfg, 500.0f);
+        CHECK(p.cal.sum_ref_m == 0.0f);
+        imu.pitch = 5.0f;
+        for (int i = 0; i < 2000; i++) {
+            feed(&p, 0, 540, (uint8_t) i);
+            feed(&p, 1, 540, (uint8_t) i);
+            advance_distance(0.01f);
+            agr_update(&p, &motor, &imu, &tm, 0.002f);
+        }
+        CHECK(!p.trust.trusted);
+        CHECK_NEAR(p.setpoint, 0.0f, 0.01f);
+        imu.pitch = 0.0f;
     }
 
     return t_done("test_agr");

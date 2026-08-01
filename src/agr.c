@@ -123,6 +123,14 @@ void agr_configure(AGR *agr, const RefloatConfig *config, float frequency) {
         : 0.0f;
     agr->cal.sum_ref_m = sum_ref_mm_c * 0.001f;
 
+    // gain lands at 0 above whenever uncalibrated; pin sum_ref to 0 alongside it
+    // so a sum_ref configured independently of gain can't leave the pair gate
+    // reading a plausible flat-floor sum against a gain-less estimate — the two
+    // land together or the comment above is wrong.
+    if (agr->cal.gain_deg_per_m <= 0.0f) {
+        agr->cal.sum_ref_m = 0.0f;
+    }
+
     float angle_f = config->agr_mount_angle_front;
     float angle_f_c =
         isfinite(angle_f) ? (angle_f > 5.0f ? (angle_f < 45.0f ? angle_f : 45.0f) : 5.0f) : 17.0f;
@@ -191,12 +199,16 @@ void agr_handle_health_frame(AGR *agr, const uint8_t *data, uint8_t len) {
 // The tick
 // ------------------------------------------------------------------
 
-static float drain_ring(AGR *agr, bool front) {
+static float drain_ring(AGR *agr, bool front, float pitch_lagged_rad) {
     volatile AgrRawSample *rx = front ? agr->rx_f : agr->rx_r;
     volatile uint8_t *head = front ? &agr->rx_f_head : &agr->rx_r_head;
     uint8_t *tail = front ? &agr->rx_f_tail : &agr->rx_r_tail;
     uint8_t *last_counter = front ? &agr->last_counter_f : &agr->last_counter_r;
-    float theta = front ? agr->cal.theta_f_rad : agr->cal.theta_r_rad;
+    // beam-above-ground is relative to gravity, not the static CAD mount angle:
+    // the board's own pitch tilts each beam's true depression by the same angle
+    // it tilts the deck, front and rear in opposite directions.
+    float theta =
+        front ? agr->cal.theta_f_rad - pitch_lagged_rad : agr->cal.theta_r_rad + pitch_lagged_rad;
 
     float newest = NAN;
     while (*tail != *head) {
@@ -246,19 +258,15 @@ static void cal_feed_tick(AGR *agr, float dt) {
     agr_cal_feed(&agr->cal_state, hist, agr->r_f_m - agr->r_r_m, agr->r_f_m + agr->r_r_m);
 }
 
-void agr_update(
-    AGR *agr,
-    const MotorData *motor,
-    const IMU *imu,
-    const Time *time,
-    const RefloatConfig *config,
-    float dt
-) {
-    (void) config;
+void agr_update(AGR *agr, const MotorData *motor, const IMU *imu, const Time *time, float dt) {
     agr_pitch_ring_push(&agr->pitch_ring, imu->pitch * AGR_DEG2RAD);
 
-    float r_f = drain_ring(agr, true);
-    float r_r = drain_ring(agr, false);
+    // read once, before draining: the same lagged pitch adjusts each side's
+    // beam-above-ground check below AND feeds gamma further down.
+    float pitch_lagged_rad = agr_pitch_ring_at(&agr->pitch_ring, agr->lag_ticks);
+
+    float r_f = drain_ring(agr, true, pitch_lagged_rad);
+    float r_r = drain_ring(agr, false, pitch_lagged_rad);
     // signed: a frame stamped newer than the latched tick (rx race with this read)
     // must read as fresh, not wrap into an enormous unsigned age.
     bool link_f = (int32_t) (time->now - agr->last_rx_f_tick) < (int32_t) agr->timeout_ticks;
@@ -270,11 +278,6 @@ void agr_update(
     if (!isnan(r_r)) {
         agr->r_r_m = r_r;
     }
-    // a side "has" clearance only while it holds a finite range AND its link is
-    // up — a dead link keeps the last range forever, and that must not keep
-    // reading as an active reason to hold the floor's push.
-    bool have_f = isfinite(agr->r_f_m) && link_f;
-    bool have_r = isfinite(agr->r_r_m) && link_r;
 
     agr->q_deg = agr_chord_q_deg(&agr->cal, agr->r_f_m, agr->r_r_m);
     agr->sum_resid_m = agr_chord_sum_resid_m(&agr->cal, agr->r_f_m, agr->r_r_m);
@@ -289,7 +292,14 @@ void agr_update(
     float ds_m = odometry_delta_m(agr, motor);
     agr_ptrust_update(&agr->trust, link_f, link_r, agr->sum_resid_m, ds_m);
 
-    float pitch_deg = agr_pitch_ring_at(&agr->pitch_ring, agr->lag_ticks) * AGR_RAD2DEG;
+    // a side "has" clearance only while it holds a finite range, its link is up,
+    // AND its own valid gate is up — a blind-but-linked beam holds its last sane
+    // range forever, and that frozen range must not keep reading as an active
+    // reason to hold the floor's push.
+    bool have_f = isfinite(agr->r_f_m) && link_f && agr->trust.valid_f_ok;
+    bool have_r = isfinite(agr->r_r_m) && link_r && agr->trust.valid_r_ok;
+
+    float pitch_deg = pitch_lagged_rad * AGR_RAD2DEG;
     float gamma_deg = pitch_deg - geom_q_deg;
     agr->gamma_f_deg = agr_sfilt_update(
         &agr->sfilt, gamma_deg, ds_m, agr->trust.trusted ? 1.0f : 0.0f, agr->tuning.filter_m
