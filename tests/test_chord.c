@@ -56,5 +56,6 @@ int main(void) {
     CHECK(!agr_sample_sane(3500, 0.3f, 3.0f));              // beyond ceiling
     CHECK(!agr_sample_sane(600, 0.02f, 3.0f));              // beam nearly at horizon
     CHECK(agr_sample_sane(600, 0.3f, 3.0f));                // plausible ground
+    CHECK(!agr_sample_sane(600, 0.3f, NAN));                // NaN ceiling: must reject
     return t_done("test_chord");
 }
