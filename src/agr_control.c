@@ -169,11 +169,7 @@ static float window_frac(uint64_t bits, uint8_t n) {
     if (n == 0) {
         return 0.0f;
     }
-    uint8_t set = 0;
-    for (uint8_t i = 0; i < n; i++) {
-        set += (bits >> i) & 1u;
-    }
-    return (float) set / (float) n;
+    return (float) __builtin_popcountll(bits) / (float) n;
 }
 
 void agr_ptrust_init(AgrPairTrust *t) {
