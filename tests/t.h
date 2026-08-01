@@ -35,3 +35,9 @@ static int t_checks = 0;
         printf("%d/%d FAILED\n", t_failures, t_checks);                                            \
         return 1;                                                                                  \
     } while (0)
+
+static inline int t_done(const char *name) {
+    (void) name;
+    T_REPORT();
+    return 1;  // unreachable, but quiets compiler
+}

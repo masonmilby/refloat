@@ -2,6 +2,7 @@
 CC ?= gcc
 CFLAGS := -Wall -Wextra -Werror -std=c11 -D_GNU_SOURCE -g -include stddef.h -I./host_compat -I../src
 CORE_SRC :=
+CORE_SRC += ../src/agr_chord.c
 CORE_SRC += ../src/agr_geometry.c
 CORE_SRC += ../src/agr_profile.c
 CORE_SRC += ../src/agr_control.c
