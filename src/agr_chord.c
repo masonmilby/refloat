@@ -40,5 +40,5 @@ bool agr_sample_sane(uint16_t range_mm, float depression_rad, float ceiling_m) {
     if (!(r >= AGR_BLIND_ZONE_M) || !(r <= ceiling_m)) {
         return false;
     }
-    return depression_rad >= 2.0f * AGR_DEG2RAD;
+    return depression_rad >= AGR_MIN_DEPRESSION_RAD;
 }

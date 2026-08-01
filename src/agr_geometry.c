@@ -31,25 +31,3 @@ float agr_pitch_ring_at(const AgrPitchRing *r, float lag_ticks) {
     }
     return r->pitch[a] * (1.0f - frac) + r->pitch[b] * frac;
 }
-
-AgrGroundPoint agr_locate(const AgrGeometry *g, float pitch, float range_m) {
-    AgrGroundPoint p = {.ok = false, .x = 0.0f, .z = 0.0f};
-    float delta = g->mount_angle_rad + g->mount_offset_rad - pitch;
-    if (delta < AGR_MIN_DEPRESSION_RAD) {
-        return p;
-    }
-    float r = range_m - g->range_bias_m;
-    if (r <= 0.0f) {
-        return p;
-    }
-    float a = g->mount_height_m - g->wheel_radius_m;
-    float xs = g->mount_fwd_m * cosf(pitch) - a * sinf(pitch);
-    float zs = g->wheel_radius_m + g->mount_fwd_m * sinf(pitch) + a * cosf(pitch);
-    p.x = xs + r * cosf(delta);
-    p.z = zs - r * sinf(delta);
-    if (p.x < 0.0f || fabsf(p.z) > 2.0f) {
-        return p;
-    }
-    p.ok = true;
-    return p;
-}
