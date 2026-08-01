@@ -1,6 +1,10 @@
 // forks/refloat/tests/test_ratchet.c
-#include "t.h"
 #include "agr_control.h"
+
+// blank line pins t.h after agr_control.h: clang-format's main-header
+// heuristic otherwise hoists t.h first, its stem being a trivial prefix
+// match against this file's own "test_ratchet" stem.
+#include "t.h"
 
 #include <math.h>
 

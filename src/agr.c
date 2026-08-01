@@ -36,9 +36,9 @@ static float side_ceiling_m(float theta_rad, float flat_range_m, float angle_lim
 
 void agr_init(AGR *agr) {
     agr->rx_nose_head = 0;
-    agr->rx_nose_tail = 0;
+    agr->rx_nose_rd = 0;
     agr->rx_tail_head = 0;
-    agr->rx_tail_tail = 0;
+    agr->rx_tail_rd = 0;
     agr->last_rx_nose_tick = 0;
     agr->last_rx_tail_tick = 0;
     agr->last_counter_nose = 0;
@@ -150,7 +150,7 @@ void agr_configure(AGR *agr, const RefloatConfig *config, float frequency) {
     agr->cal.theta_tail_rad = angle_tail_c * AGR_DEG2RAD;
 
     float lag_ms = config->agr_cal_lag_ms;
-    lag_ms = lag_ms > 0.0f ? (lag_ms < 100.0f ? lag_ms : 100.0f) : 0.0f;
+    lag_ms = lag_ms > 0.0f ? (lag_ms < 60.0f ? lag_ms : 60.0f) : 0.0f;
     agr->lag_ticks = lag_ms * frequency / 1000.0f;
     agr->timeout_ticks = (uint32_t) (AGR_STALE_MS * 0.001f * (float) SYSTEM_TICK_RATE_HZ);
 
@@ -173,7 +173,6 @@ bool agr_handle_can_frame(AGR *agr, uint16_t sid_offset, const uint8_t *data, ui
     int32_t ind = 0;
     AgrRawSample s;
     s.range_mm = buffer_get_uint16(data, &ind);
-    s.strength = data[ind];
     s.counter = data[ind + 1];
     s.rx_tick = vesc_system_time_ticks();
 
@@ -212,7 +211,7 @@ void agr_handle_health_frame(AGR *agr, const uint8_t *data, uint8_t len) {
 static float drain_ring(AGR *agr, bool nose, float pitch_lagged_rad) {
     volatile AgrRawSample *rx = nose ? agr->rx_nose : agr->rx_tail;
     volatile uint8_t *head = nose ? &agr->rx_nose_head : &agr->rx_tail_head;
-    uint8_t *tail = nose ? &agr->rx_nose_tail : &agr->rx_tail_tail;
+    uint8_t *rd = nose ? &agr->rx_nose_rd : &agr->rx_tail_rd;
     uint8_t *last_counter = nose ? &agr->last_counter_nose : &agr->last_counter_tail;
     // beam-above-ground is relative to gravity, not the static CAD mount angle:
     // the board's own pitch tilts each beam's true depression by the same angle
@@ -221,9 +220,9 @@ static float drain_ring(AGR *agr, bool nose, float pitch_lagged_rad) {
                        : agr->cal.theta_tail_rad + pitch_lagged_rad;
 
     float newest = NAN;
-    while (*tail != *head) {
-        *tail = (uint8_t) ((*tail + 1) % AGR_RX_RING);
-        AgrRawSample s = rx[*tail];
+    while (*rd != *head) {
+        *rd = (uint8_t) ((*rd + 1) % AGR_RX_RING);
+        AgrRawSample s = rx[*rd];
 
         bool sane = agr_sample_sane(s.range_mm, theta, agr->range_ceiling_m);
         agr_ptrust_sample(&agr->trust, nose, sane);

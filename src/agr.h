@@ -35,7 +35,6 @@
 
 typedef struct {
     uint16_t range_mm;
-    uint8_t strength;
     uint8_t counter;
     time_t rx_tick;
 } AgrRawSample;
@@ -43,7 +42,7 @@ typedef struct {
 typedef struct {
     volatile AgrRawSample rx_nose[AGR_RX_RING], rx_tail[AGR_RX_RING];
     volatile uint8_t rx_nose_head, rx_tail_head;
-    uint8_t rx_nose_tail, rx_tail_tail;
+    uint8_t rx_nose_rd, rx_tail_rd;
     volatile time_t last_rx_nose_tick, last_rx_tail_tick;
     uint8_t last_counter_nose, last_counter_tail;
     uint32_t can_loss_count;

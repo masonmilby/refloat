@@ -21,5 +21,8 @@ run: all
 
 clean:
 	rm -f $(TESTS)
+	@for f in test_*; do \
+	    if [ -x "$$f" ] && [ ! -e "$$f.c" ]; then rm -f "$$f"; fi; \
+	done
 
 .PHONY: all run clean
