@@ -164,3 +164,63 @@ float agr_floor_apply(float sp_deg, AgrFloorBounds b) {
     }
     return sp_deg > b.lo_deg ? (sp_deg < b.hi_deg ? sp_deg : b.hi_deg) : b.lo_deg;
 }
+
+static float window_frac(uint64_t bits, uint8_t n) {
+    if (n == 0) {
+        return 0.0f;
+    }
+    uint8_t set = 0;
+    for (uint8_t i = 0; i < n; i++) {
+        set += (bits >> i) & 1u;
+    }
+    return (float) set / (float) n;
+}
+
+void agr_ptrust_init(AgrPairTrust *t) {
+    *t = (AgrPairTrust){0};
+}
+
+void agr_ptrust_sample(AgrPairTrust *t, bool front, bool valid) {
+    uint64_t *bits = front ? &t->valid_f_bits : &t->valid_r_bits;
+    uint8_t *n = front ? &t->bits_f_n : &t->bits_r_n;
+    *bits = (*bits << 1) | (valid ? 1u : 0u);
+    if (*n < AGR_VALID_WINDOW) {
+        (*n)++;
+    }
+}
+
+static void valid_gate(bool *ok, uint64_t bits, uint8_t n) {
+    float f = window_frac(bits, n);
+    if (*ok) {
+        *ok = f >= AGR_VALID_OFF;
+    } else {
+        *ok = f >= AGR_VALID_ON;
+    }
+}
+
+void agr_ptrust_update(
+    AgrPairTrust *t, bool link_f, bool link_r, float sum_resid_m, float ds_m
+) {
+    t->link_f_ok = link_f;
+    t->link_r_ok = link_r;
+    valid_gate(&t->valid_f_ok, t->valid_f_bits, t->bits_f_n);
+    valid_gate(&t->valid_r_ok, t->valid_r_bits, t->bits_r_n);
+
+    float dev = sum_resid_m > 0.0f ? sum_resid_m : -sum_resid_m;
+    if (dev > AGR_PAIR_BAND_M) {
+        t->pair_dev_m += ds_m;
+    } else {
+        t->pair_dev_m -= 2.0f * ds_m;
+        if (t->pair_dev_m < 0.0f) {
+            t->pair_dev_m = 0.0f;
+        }
+    }
+    if (t->pair_ok) {
+        t->pair_ok = t->pair_dev_m < AGR_PAIR_TRIP_M;
+    } else {
+        t->pair_ok = t->pair_dev_m < AGR_PAIR_REARM_M;
+    }
+
+    t->trusted =
+        t->link_f_ok && t->link_r_ok && t->valid_f_ok && t->valid_r_ok && t->pair_ok;
+}

@@ -33,6 +33,21 @@ typedef struct {
     float valid_fraction;
 } AgrTrust;
 
+#define AGR_VALID_WINDOW 64
+#define AGR_VALID_ON 0.50f
+#define AGR_VALID_OFF 0.30f
+#define AGR_PAIR_BAND_M 0.50f
+#define AGR_PAIR_TRIP_M 1.00f
+#define AGR_PAIR_REARM_M 0.25f
+
+typedef struct {
+    uint64_t valid_f_bits, valid_r_bits;
+    uint8_t bits_f_n, bits_r_n;
+    bool link_f_ok, link_r_ok, valid_f_ok, valid_r_ok, pair_ok;
+    bool trusted;
+    float pair_dev_m;
+} AgrPairTrust;
+
 typedef struct {
     EMA ema;
     float setpoint;
@@ -57,6 +72,10 @@ void agr_trust_sample(AgrTrust *t, bool valid);
 void agr_trust_update(
     AgrTrust *t, const AgrFit *fit, bool stale, float dist_delta_m, const AgrTuning *cfg, float dt
 );
+void agr_ptrust_init(AgrPairTrust *t);
+void agr_ptrust_sample(AgrPairTrust *t, bool front, bool valid);
+void agr_ptrust_update(
+    AgrPairTrust *t, bool link_f, bool link_r, float sum_resid_m, float ds_m);
 float agr_law(const AgrFit *fit, bool dir_forward, float abs_erpm, const AgrTuning *cfg);
 void agr_cond_init(AgrCond *c);
 void agr_cond_reset(AgrCond *c);

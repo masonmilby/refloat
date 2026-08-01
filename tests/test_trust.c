@@ -1,0 +1,61 @@
+// forks/refloat/tests/test_trust.c
+#include "agr_control.h"
+#include "t.h"
+
+int main(void) {
+    AgrPairTrust t;
+    agr_ptrust_init(&t);
+
+    // fill both windows valid; links up; flat sum → trusted
+    for (int i = 0; i < 64; i++) {
+        agr_ptrust_sample(&t, true, true);
+        agr_ptrust_sample(&t, false, true);
+    }
+    agr_ptrust_update(&t, true, true, 0.0f, 0.01f);
+    CHECK(t.trusted);
+
+    // rear beam goes blind: valid_r drops below 0.30 → untrusted, bit names the cause
+    for (int i = 0; i < 50; i++) {
+        agr_ptrust_sample(&t, false, false);
+    }
+    agr_ptrust_update(&t, true, true, 0.0f, 0.01f);
+    CHECK(!t.valid_r_ok && t.valid_f_ok && !t.trusted);
+
+    // recovery is hysteretic: needs ≥ 0.50, not > 0.30
+    for (int i = 0; i < 20; i++) {
+        agr_ptrust_sample(&t, false, true);
+    }
+    agr_ptrust_update(&t, true, true, 0.0f, 0.01f);
+    CHECK(!t.valid_r_ok);
+    for (int i = 0; i < 64; i++) {
+        agr_ptrust_sample(&t, false, true);
+    }
+    agr_ptrust_update(&t, true, true, 0.0f, 0.01f);
+    CHECK(t.valid_r_ok && t.trusted);
+
+    // pair gate: 0.9 m of sustained deviation does not trip; 1.1 m does
+    for (int i = 0; i < 90; i++) {
+        agr_ptrust_update(&t, true, true, 0.8f, 0.01f);
+    }
+    CHECK(t.pair_ok);
+    for (int i = 0; i < 30; i++) {
+        agr_ptrust_update(&t, true, true, 0.8f, 0.01f);
+    }
+    CHECK(!t.pair_ok && !t.trusted);
+
+    // drawdown recovers at 2× and re-arms below 0.25 m
+    // intermediate check: after 10 ticks we're still not re-armed (0.20 m left)
+    for (int i = 0; i < 10; i++) {
+        agr_ptrust_update(&t, true, true, 0.0f, 0.01f);
+    }
+    CHECK(!t.pair_ok);
+    for (int i = 0; i < 40; i++) {
+        agr_ptrust_update(&t, true, true, 0.0f, 0.01f);
+    }
+    CHECK(t.pair_ok);
+
+    // link loss is immediate
+    agr_ptrust_update(&t, true, false, 0.0f, 0.01f);
+    CHECK(!t.link_r_ok && !t.trusted);
+    return t_done("test_trust");
+}
