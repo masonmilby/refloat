@@ -19,26 +19,37 @@
 
 #include "agr_math.h"
 #include "conf/buffer.h"
-#include "lib/utils.h"
 
 #include <math.h>
 
+// ------------------------------------------------------------------
+// Configure-time derivations
+// ------------------------------------------------------------------
+
+static float side_ceiling_m(float theta_rad, float flat_range_m, float clamp_toward_deg) {
+    float angle = theta_rad - clamp_toward_deg * AGR_DEG2RAD;
+    if (angle < AGR_MIN_DEPRESSION_RAD) {
+        angle = AGR_MIN_DEPRESSION_RAD;
+    }
+    return flat_range_m * sinf(theta_rad) / sinf(angle);
+}
+
 void agr_init(AGR *agr) {
-    agr->rx_head = 0;
-    agr->rx_tail = 0;
-    agr->last_rx_tick = 0;
-    agr->last_counter = 0;
+    agr->rx_f_head = 0;
+    agr->rx_f_tail = 0;
+    agr->rx_r_head = 0;
+    agr->rx_r_tail = 0;
+    agr->last_rx_f_tick = 0;
+    agr->last_rx_r_tick = 0;
+    agr->last_counter_f = 0;
+    agr->last_counter_r = 0;
     agr->can_loss_count = 0;
-    agr->sim_active = false;
-    agr->sim_grade_tan = 0.0f;
-    agr->sim_phase = 0;
     agr_pitch_ring_init(&agr->pitch_ring);
-    agr->sys_to_main = 500.0f / (float) SYSTEM_TICK_RATE_HZ;
-    agr->trim_deg = 0.0f;
     agr->have_distance = false;
     agr->last_distance = 0.0f;
-    agr->cal_mode = AGR_CAL_IDLE;
-    agr->cal_sweep_applied = false;
+    agr->cal_running = false;
+    agr_cal_init(&agr->cal_state);
+    agr->cal_fit = (AgrCalFit) {0};
     agr->node_status = 0.0f;
     agr->node_gate_pct = 0.0f;
     agr->node_sat = 0.0f;
@@ -48,65 +59,106 @@ void agr_init(AGR *agr) {
 }
 
 void agr_reset(AGR *agr) {
-    agr->sim_active = false;
-    agr_profile_init(&agr->profile);
-    agr_trust_init(&agr->trust);
-    agr_cond_reset(&agr->cond);
-    agr->fit = (AgrFit) {0};
-    agr->g_cmd_deg = 0.0f;
-    agr->fade = 0.0f;
+    agr_ptrust_init(&agr->trust);
+    agr_sfilt_init(&agr->sfilt);
+    agr->r_f_m = 0.0f;
+    agr->r_r_m = 0.0f;
+    agr->q_deg = 0.0f;
+    agr->gamma_f_deg = 0.0f;
+    agr->c_f_m = 0.0f;
+    agr->c_r_m = 0.0f;
+    agr->sum_resid_m = 0.0f;
     agr->gates_f = 0.0f;
-    agr->fit_residual_m = 0.0f;
-    agr->fit_weight = 0.0f;
-    agr->valid_fraction = 0.0f;
-    agr->far_chord_deg = 0.0f;
-    agr->law_raw_deg = 0.0f;
     agr->setpoint = 0.0f;
 }
 
 void agr_configure(AGR *agr, const RefloatConfig *config, float frequency) {
-    agr->geo.mount_angle_rad = config->agr_mount_angle * AGR_DEG2RAD;
-    agr->geo.mount_offset_rad = (config->agr_mount_offset + agr->trim_deg) * AGR_DEG2RAD;
-    agr->geo.mount_height_m = config->agr_mount_height;
-    agr->geo.mount_fwd_m = config->agr_mount_fwd;
-    agr->geo.range_bias_m = config->agr_range_bias;
-    float wheel_r = VESC_IF->get_cfg_float(CFG_PARAM_si_wheel_diameter) * 0.5f;
-    agr->geo.wheel_radius_m = wheel_r > 0.05f ? (wheel_r < 0.30f ? wheel_r : 0.30f) : 0.05f;
-    agr->lag_ticks = config->agr_lag_ms * frequency / 1000.0f;
-    agr->sys_to_main = frequency / (float) SYSTEM_TICK_RATE_HZ;
-    agr->timeout_ticks = (uint32_t) (config->agr_stale_ms * 0.001f * (float) SYSTEM_TICK_RATE_HZ);
+    float strength = config->agr_strength;
+    agr->tuning.strength = strength > 0.0f ? (strength < 2.0f ? strength : 2.0f) : 0.0f;
 
-    agr->tuning.strength_up = config->agr_strength_up;
-    agr->tuning.strength_down = config->agr_strength_down;
-    agr->tuning.angle_limit_up_deg = config->agr_angle_limit_up;
-    agr->tuning.angle_limit_down_deg = config->agr_angle_limit_down;
-    agr->tuning.taper_erpm = (float) config->agr_taper_erpm;
-    agr->tuning.sight_on = config->agr_sight_on;
-    agr->tuning.sight_off = config->agr_sight_off;
-    agr->tuning.residual_max_m = config->agr_residual_max;
-    agr->tuning.fade_rate_per_s = config->agr_fade_rate;
-    agr->tuning.reverse_fade_m = config->agr_reverse_fade_m;
-    agr->tuning.dir_flip_m = config->agr_dir_flip_m;
-    agr->tuning.rearm_m = config->agr_rearm_m;
-    agr->tuning.rate_limit_deg_s = config->agr_rate_limit;
-    agr_cond_configure(&agr->cond, config->agr_filter, frequency);
+    float filter_m = config->agr_filter_m;
+    agr->tuning.filter_m = filter_m > 0.0f ? (filter_m < 10.0f ? filter_m : 10.0f) : 0.0f;
+
+    float deadzone = config->agr_deadzone;
+    agr->tuning.deadzone_deg = deadzone > 0.0f ? (deadzone < 5.0f ? deadzone : 5.0f) : 0.0f;
+
+    float clamp_up = config->agr_clamp_up;
+    agr->tuning.clamp_up_deg = clamp_up > 0.0f ? (clamp_up < 15.0f ? clamp_up : 15.0f) : 0.0f;
+
+    float clamp_down = config->agr_clamp_down;
+    agr->tuning.clamp_down_deg = clamp_down > 0.0f ? (clamp_down < 15.0f ? clamp_down : 15.0f) : 0.0f;
+
+    float slew = config->agr_slew;
+    agr->tuning.slew_deg_s = slew > 1.0f ? (slew < 30.0f ? slew : 30.0f) : 1.0f;
+
+    float floor_cm = config->agr_floor_cm;
+    floor_cm = floor_cm > 0.0f ? (floor_cm < 30.0f ? floor_cm : 30.0f) : 0.0f;
+    agr->tuning.floor_m = floor_cm * 0.01f;
+
+    float band_cm = config->agr_band_cm;
+    band_cm = band_cm > 0.0f ? (band_cm < 30.0f ? band_cm : 30.0f) : 0.0f;
+    agr->tuning.band_m = band_cm * 0.01f;
+
+    float zero_mm = config->agr_cal_zero_mm;
+    zero_mm = zero_mm > -500.0f ? (zero_mm < 500.0f ? zero_mm : 500.0f) : -500.0f;
+    agr->cal.zero_m = zero_mm * 0.001f;
+
+    float gain = config->agr_cal_gain;
+    agr->cal.gain_deg_per_m = gain > 0.0f ? (gain < 50.0f ? gain : 50.0f) : 0.0f;
+
+    float sum_ref_mm = config->agr_cal_sum_ref_mm;
+    sum_ref_mm = sum_ref_mm > 0.0f ? (sum_ref_mm < 3000.0f ? sum_ref_mm : 3000.0f) : 0.0f;
+    agr->cal.sum_ref_m = sum_ref_mm * 0.001f;
+
+    float angle_f = config->agr_mount_angle_front;
+    angle_f = angle_f > 5.0f ? (angle_f < 45.0f ? angle_f : 45.0f) : 5.0f;
+    agr->cal.theta_f_rad = angle_f * AGR_DEG2RAD;
+
+    float angle_r = config->agr_mount_angle_rear;
+    angle_r = angle_r > 5.0f ? (angle_r < 45.0f ? angle_r : 45.0f) : 5.0f;
+    agr->cal.theta_r_rad = angle_r * AGR_DEG2RAD;
+
+    float lag_ms = config->agr_lag_ms;
+    lag_ms = lag_ms > 0.0f ? (lag_ms < 100.0f ? lag_ms : 100.0f) : 0.0f;
+    agr->lag_ticks = lag_ms * frequency / 1000.0f;
+    agr->timeout_ticks = (uint32_t) (AGR_STALE_MS * 0.001f * (float) SYSTEM_TICK_RATE_HZ);
+
+    float flat_half = agr->cal.sum_ref_m * 0.5f;
+    float ceil_f = side_ceiling_m(agr->cal.theta_f_rad, flat_half, agr->tuning.clamp_up_deg);
+    float ceil_r = side_ceiling_m(agr->cal.theta_r_rad, flat_half, agr->tuning.clamp_down_deg);
+    agr->range_ceiling_m = (ceil_f > ceil_r ? ceil_f : ceil_r) + 1.0f;
 }
 
-bool agr_handle_can_frame(AGR *agr, const uint8_t *data, uint8_t len) {
+// ------------------------------------------------------------------
+// CAN ingestion
+// ------------------------------------------------------------------
+
+bool agr_handle_can_frame(AGR *agr, uint16_t sid_offset, const uint8_t *data, uint8_t len) {
     if (len < AGR_FRAME_DLC) {
         return false;
     }
     int32_t ind = 0;
-    uint8_t next = (uint8_t) ((agr->rx_head + 1) % AGR_RX_RING);
     AgrRawSample s;
     s.range_mm = buffer_get_uint16(data, &ind);
     s.strength = data[ind];
     s.counter = data[ind + 1];
     s.rx_tick = vesc_system_time_ticks();
-    agr->rx[next] = s;
-    agr->rx_head = next;
-    agr->last_rx_tick = s.rx_tick;
-    return true;
+
+    if (sid_offset == 0) {
+        uint8_t next = (uint8_t) ((agr->rx_f_head + 1) % AGR_RX_RING);
+        agr->rx_f[next] = s;
+        agr->rx_f_head = next;
+        agr->last_rx_f_tick = s.rx_tick;
+        return true;
+    }
+    if (sid_offset == 1) {
+        uint8_t next = (uint8_t) ((agr->rx_r_head + 1) % AGR_RX_RING);
+        agr->rx_r[next] = s;
+        agr->rx_r_head = next;
+        agr->last_rx_r_tick = s.rx_tick;
+        return true;
+    }
+    return false;
 }
 
 void agr_handle_health_frame(AGR *agr, const uint8_t *data, uint8_t len) {
@@ -120,50 +172,63 @@ void agr_handle_health_frame(AGR *agr, const uint8_t *data, uint8_t len) {
     agr->node_cfg_crc = (float) data[6];
 }
 
-static void ingest(AGR *agr, const AgrRawSample *s, const Time *time) {
-    bool valid = s->range_mm != AGR_NO_RETURN && s->range_mm != 0;
-    agr_trust_sample(&agr->trust, valid);
+// ------------------------------------------------------------------
+// The tick
+// ------------------------------------------------------------------
 
-    uint8_t expected = (uint8_t) (agr->last_counter + 1);
-    if (agr->trust.bits_n > 1 && s->counter != expected) {
-        agr->can_loss_count += (uint8_t) (s->counter - expected);
+static float drain_ring(AGR *agr, bool front) {
+    volatile AgrRawSample *rx = front ? agr->rx_f : agr->rx_r;
+    volatile uint8_t *head = front ? &agr->rx_f_head : &agr->rx_r_head;
+    uint8_t *tail = front ? &agr->rx_f_tail : &agr->rx_r_tail;
+    uint8_t *last_counter = front ? &agr->last_counter_f : &agr->last_counter_r;
+    float theta = front ? agr->cal.theta_f_rad : agr->cal.theta_r_rad;
+
+    float newest = NAN;
+    while (*tail != *head) {
+        *tail = (uint8_t) ((*tail + 1) % AGR_RX_RING);
+        AgrRawSample s = rx[*tail];
+
+        bool sane = agr_sample_sane(s.range_mm, theta, agr->range_ceiling_m);
+        agr_ptrust_sample(&agr->trust, front, sane);
+
+        uint8_t expected = (uint8_t) (*last_counter + 1);
+        uint8_t n = front ? agr->trust.bits_f_n : agr->trust.bits_r_n;
+        if (n > 1 && s.counter != expected) {
+            agr->can_loss_count += (uint8_t) (s.counter - expected);
+        }
+        *last_counter = s.counter;
+
+        if (sane) {
+            newest = (float) s.range_mm * 0.001f;
+        }
     }
-    agr->last_counter = s->counter;
+    return newest;
+}
 
-    if (!valid) {
+static float odometry_delta_m(AGR *agr, const MotorData *motor) {
+    float dd = 0.0f;
+    if (agr->have_distance) {
+        dd = motor->distance - agr->last_distance;
+    }
+    agr->last_distance = motor->distance;
+    agr->have_distance = true;
+    if (!isfinite(dd) || fabsf(dd) > 1.0f) {
+        dd = 0.0f;
+    }
+    return fabsf(dd);
+}
+
+static void cal_feed_tick(AGR *agr, float dt) {
+    if (dt <= 0.0f) {
         return;
     }
-    int32_t age_ticks = (int32_t) (time->now - s->rx_tick);
-    if (age_ticks < 0) {
-        age_ticks = 0;
+    float ticks_per_ms = 1.0f / (dt * 1000.0f);
+    float hist[AGR_CAL_LAGS];
+    for (int k = 0; k < AGR_CAL_LAGS; k++) {
+        float lag_ticks = (float) k * AGR_CAL_LAG_STEP_MS * ticks_per_ms;
+        hist[k] = agr_pitch_ring_at(&agr->pitch_ring, lag_ticks) * AGR_RAD2DEG;
     }
-    float lag = (float) age_ticks * agr->sys_to_main + agr->lag_ticks;
-    float pitch = agr_pitch_ring_at(&agr->pitch_ring, lag);
-    AgrGroundPoint pt = agr_locate(&agr->geo, pitch, (float) s->range_mm * 0.001f);
-    if (!pt.ok) {
-        return;
-    }
-    if (pt.x <= AGR_AHEAD_M) {
-        float a = agr->geo.mount_height_m - agr->geo.wheel_radius_m;
-        float sx = agr->geo.mount_fwd_m * cosf(pitch) - a * sinf(pitch);
-        float sz = agr->geo.wheel_radius_m + agr->geo.mount_fwd_m * sinf(pitch) + a * cosf(pitch);
-        agr_profile_clear_ray(&agr->profile, sx, sz, pt.x, pt.z);
-        float w = 0.25f + (float) s->strength / 255.0f;
-        agr_profile_insert(&agr->profile, pt.x, pt.z, w);
-    } else {
-        agr_profile_far_hit(&agr->profile, pt.x, pt.z);
-    }
-    if (agr->cal_mode == AGR_CAL_SWEEPING) {
-        agr_cal_sweep_add(&agr->cal_sweep, pitch, (float) s->range_mm * 0.001f);
-    } else if (agr->cal_mode == AGR_CAL_TAU) {
-        agr_tau_feed(
-            &agr->cal_tau,
-            &agr->pitch_ring,
-            &agr->geo,
-            (float) s->range_mm * 0.001f,
-            agr->sys_to_main * (float) SYSTEM_TICK_RATE_HZ
-        );
-    }
+    agr_cal_feed(&agr->cal_state, hist, agr->r_f_m - agr->r_r_m, agr->r_f_m + agr->r_r_m);
 }
 
 void agr_update(
@@ -174,98 +239,61 @@ void agr_update(
     const RefloatConfig *config,
     float dt
 ) {
+    (void) config;
     agr_pitch_ring_push(&agr->pitch_ring, imu->pitch * AGR_DEG2RAD);
 
-    float dd = 0.0f;
-    if (agr->have_distance) {
-        dd = motor->distance - agr->last_distance;
+    float r_f = drain_ring(agr, true);
+    float r_r = drain_ring(agr, false);
+    // signed: a frame stamped newer than the latched tick (rx race with this read)
+    // must read as fresh, not wrap into an enormous unsigned age.
+    bool link_f = (int32_t) (time->now - agr->last_rx_f_tick) < (int32_t) agr->timeout_ticks;
+    bool link_r = (int32_t) (time->now - agr->last_rx_r_tick) < (int32_t) agr->timeout_ticks;
+
+    if (!isnan(r_f)) {
+        agr->r_f_m = r_f;
     }
-    agr->last_distance = motor->distance;
-    agr->have_distance = true;
-    if (!isfinite(dd) || fabsf(dd) > 1.0f) {
-        dd = 0.0f;
+    if (!isnan(r_r)) {
+        agr->r_r_m = r_r;
     }
+    agr->q_deg = agr_chord_q_deg(&agr->cal, agr->r_f_m, agr->r_r_m);
+    agr->sum_resid_m = agr_chord_sum_resid_m(&agr->cal, agr->r_f_m, agr->r_r_m);
+    agr->c_f_m = agr_clearance_m(agr->r_f_m, agr->cal.theta_f_rad, agr->q_deg, true);
+    agr->c_r_m = agr_clearance_m(agr->r_r_m, agr->cal.theta_r_rad, agr->q_deg, false);
 
-    if (agr->cal_mode == AGR_CAL_SWEEPING) {
-        agr->cal_net_m += dd;
-        if (fabsf(agr->cal_net_m) > AGR_CAL_ABORT_NET_M) {
-            agr->cal_mode = AGR_CAL_IDLE;
-            log_msg("AGR cal: sweep aborted (board moved)");
-        }
-    }
+    float ds_m = odometry_delta_m(agr, motor);
+    agr_ptrust_update(&agr->trust, link_f, link_r, agr->sum_resid_m, ds_m);
 
-    if (agr->sim_active) {
-        if ((agr->sim_phase++ & 1) == 0) {
-            float pitch = imu->pitch * AGR_DEG2RAD;
-            float delta = agr->geo.mount_angle_rad + agr->geo.mount_offset_rad - pitch;
-            float a = agr->geo.mount_height_m - agr->geo.wheel_radius_m;
-            float xs = agr->geo.mount_fwd_m * cosf(pitch) - a * sinf(pitch);
-            float zs =
-                agr->geo.wheel_radius_m + agr->geo.mount_fwd_m * sinf(pitch) + a * cosf(pitch);
-            float g = agr->sim_grade_tan;
-            float denom = sinf(delta) + g * cosf(delta);
-            if (denom > 0.01f) {
-                float t_ray = (zs - g * xs) / denom;
-                AgrRawSample s = {
-                    .range_mm = (uint16_t) (t_ray * 1000.0f),
-                    .strength = 200,
-                    .counter = (uint8_t) (agr->last_counter + 1),
-                    .rx_tick = time->now,
-                };
-                agr->last_rx_tick = time->now;
-                ingest(agr, &s, time);
-            }
-        }
-    } else {
-        while (agr->rx_tail != agr->rx_head) {
-            agr->rx_tail = (uint8_t) ((agr->rx_tail + 1) % AGR_RX_RING);
-            AgrRawSample s = agr->rx[agr->rx_tail];
-            ingest(agr, &s, time);
-        }
-    }
-
-    agr_profile_advance(&agr->profile, dd);
-    agr->fit = agr_profile_fit(&agr->profile);
-
-    agr->g_cmd_deg = agr->fit.valid ? atanf(agr->fit.slope) * AGR_RAD2DEG : 0.0f;
-
-    int32_t since_rx = (int32_t) (time->now - agr->last_rx_tick);
-    bool stale = since_rx > (int32_t) agr->timeout_ticks;
-    agr_trust_update(&agr->trust, &agr->fit, stale, dd, &agr->tuning, dt);
-
-    float raw = agr->fit.valid
-        ? agr_law(&agr->fit, agr->trust.dir_forward, motor->abs_erpm, &agr->tuning)
-        : 0.0f;
-    agr_cond_update(&agr->cond, raw, agr->trust.fade, &agr->tuning, dt);
-
-    bool moving = motor->abs_erpm > 500.0f;
-    float new_trim = agr_trim_update(
-        agr->trim_deg, agr->fit.valid ? agr->g_cmd_deg : 0.0f, agr->trust.fade, moving, dt
+    float pitch_deg = agr_pitch_ring_at(&agr->pitch_ring, agr->lag_ticks) * AGR_RAD2DEG;
+    float gamma_deg = pitch_deg - agr->q_deg;
+    agr->gamma_f_deg = agr_sfilt_update(
+        &agr->sfilt, gamma_deg, ds_m, agr->trust.trusted ? 1.0f : 0.0f, agr->tuning.filter_m
     );
-    if (new_trim != agr->trim_deg) {
-        agr->trim_deg = new_trim;
-        agr->geo.mount_offset_rad = (config->agr_mount_offset + agr->trim_deg) * AGR_DEG2RAD;
-    }
 
-    if (agr->cal_mode == AGR_CAL_TAU && agr->cal_tau_ticks > 0 && --agr->cal_tau_ticks == 0) {
-        agr->cal_mode = AGR_CAL_TAU_PENDING;
-    }
+    float raw =
+        agr->tuning.strength * agr_deadzone_deg(agr->gamma_f_deg, agr->tuning.deadzone_deg);
+    raw = raw > -agr->tuning.clamp_down_deg
+        ? (raw < agr->tuning.clamp_up_deg ? raw : agr->tuning.clamp_up_deg)
+        : -agr->tuning.clamp_down_deg;
 
-    agr->fade = agr->trust.fade;
-    agr->gates_f = (float) ((agr->trust.link_ok ? 1 : 0) | (agr->trust.sight_ok ? 2 : 0) |
-                            (agr->trust.fit_ok ? 4 : 0) | (agr->trust.policy_ok ? 8 : 0));
-    agr->fit_residual_m = agr->fit.residual;
-    agr->fit_weight = agr->fit.weight;
-    agr->valid_fraction = agr->trust.valid_fraction;
-    agr->far_chord_deg = agr->profile.far_hits >= AGR_FAR_PERSIST
-        ? atanf(agr->profile.far_z / agr->profile.far_x) * AGR_RAD2DEG
-        : 0.0f;
-    agr->law_raw_deg = raw;
-    agr->setpoint = agr->cond.setpoint;
+    agr_slewf(&agr->setpoint, raw, agr->tuning.slew_deg_s * dt);
+
+    AgrFloorBounds bounds = agr_floor_bounds(
+        agr->c_f_m, agr->c_r_m, agr->tuning.floor_m, agr->tuning.band_m,
+        agr->tuning.clamp_up_deg, agr->tuning.clamp_down_deg
+    );
+    agr->setpoint = agr_floor_apply(agr->setpoint, bounds);
+
+    agr->gates_f = (float) ((agr->trust.link_f_ok ? 1 : 0) | (agr->trust.link_r_ok ? 2 : 0)
+        | (agr->trust.valid_f_ok ? 4 : 0) | (agr->trust.valid_r_ok ? 8 : 0)
+        | (agr->trust.pair_ok ? 16 : 0));
+
+    if (agr->cal_running) {
+        cal_feed_tick(agr, dt);
+    }
 }
 
 void agr_winddown(AGR *agr) {
-    agr_cond_winddown(&agr->cond);
-    agr->setpoint = agr->cond.setpoint;
+    agr->setpoint *= 0.995f;
+    agr->sfilt.y_deg *= 0.995f;
     agr->have_distance = false;
 }

@@ -4,84 +4,114 @@
 
 #include <string.h>
 
+static RefloatConfig cfg;
+static MotorData motor;
+static IMU imu;
+static Time tm;
+static uint32_t sim_ticks;
+
+// zeroes every field, then seeds the AGR block's CAD priors and lag —
+// the values every test section relies on but none sets explicitly.
+static void test_config_defaults(RefloatConfig *c) {
+    memset(c, 0, sizeof(*c));
+    c->agr_lag_ms = 10.0f;
+    c->agr_mount_angle_front = 17.0f;
+    c->agr_mount_angle_rear = 17.0f;
+    c->agr_can_id = 768;
+}
+
+static void advance_distance(float m) {
+    motor.distance += m;
+}
+
+// shared sim clock stays put unless nudged: a stream fed every tick keeps its
+// last_rx tick within one nudge of "now" and reads as linked; a stream that stops
+// being fed falls behind and crosses timeout_ticks after enough calls.
+static void advance_time_past_timeout(void) {
+    sim_ticks += (uint32_t) (0.002f * SYSTEM_TICK_RATE_HZ);
+    host_now_ticks = sim_ticks;
+    tm.now = sim_ticks;
+}
+
+static void restore_time(void) {
+    sim_ticks = 0;
+    host_now_ticks = 0;
+    tm.now = 0;
+}
+
+// helper: one CAN range frame, big-endian mm, strength, counter
+static void feed(AGR *a, uint16_t off, uint16_t mm, uint8_t ctr) {
+    uint8_t d[4] = {(uint8_t) (mm >> 8), (uint8_t) (mm & 0xFF), 200, ctr};
+    agr_handle_can_frame(a, off, d, 4);
+}
+
 int main(void) {
-    AGR agr;
-    agr_init(&agr);
+    AGR a;
+    test_config_defaults(&cfg);
+    cfg.agr_strength = 0.5f;
+    cfg.agr_filter_m = 1.0f;
+    cfg.agr_deadzone = 0.0f;
+    cfg.agr_clamp_up = 8.0f;
+    cfg.agr_clamp_down = 8.0f;
+    cfg.agr_slew = 100.0f;             // wide open so the filter is what's measured
+    cfg.agr_floor_cm = 0.0f;           // floor off for the tracking checks
+    cfg.agr_cal_zero_mm = 0.0f;
+    cfg.agr_cal_gain = 8.5f;
+    cfg.agr_cal_sum_ref_mm = 1080.0f;
+    agr_init(&a);
+    agr_configure(&a, &cfg, 500.0f);
 
-    // a well-formed range frame is accepted and lands in the rx ring
-    uint8_t frame[AGR_FRAME_DLC] = {0x01, 0x2C, 200, 1};  // 300 mm, strength 200, counter 1
-    CHECK(agr_handle_can_frame(&agr, frame, AGR_FRAME_DLC));
-
-    // a short frame is rejected without reading past len
-    CHECK(!agr_handle_can_frame(&agr, frame, AGR_FRAME_DLC - 1));
-
-    // default-config output is zero
-    CHECK(agr.setpoint == 0.0f);
-
-    // agr_sim must not survive engage: agr_reset runs on every engage
-    agr_init(&agr);
-    agr.sim_active = true;
-    agr.sim_grade_tan = 0.2f;
-    agr_reset(&agr);
-    CHECK(!agr.sim_active);
-
-    // a frame stamped newer than the latched tick must not wrap the age.
-    // Two instances differing only in rx_tick must produce identical profiles.
-    AGR a_now, a_ahead;
-    // memset before agr_init: agr_init assigns named fields but leaves struct
-    // padding indeterminate, and the memcmp below would compare padding too
-    memset(&a_now, 0, sizeof a_now);
-    memset(&a_ahead, 0, sizeof a_ahead);
-    Time t_now = {0};
-    MotorData motor = {0};
-    IMU imu = {0};
-    RefloatConfig conf = {0};
-    conf.agr_lag_ms = 10.0f;
-    // production default: without depression margin, agr_locate rejects
-    // every pitch below and the profile is never touched by ingest
-    conf.agr_mount_angle = 13.0f;
-    conf.agr_reverse_fade_m = 1.0f;
-    conf.agr_filter = 10.0f;
-    conf.agr_rate_limit = 15.0f;
-    conf.agr_stale_ms = 50.0f;
-    conf.agr_residual_max = 0.03f;
-
-    agr_init(&a_now);
-    agr_init(&a_ahead);
-    agr_configure(&a_now, &conf, 500.0f);
-    agr_configure(&a_ahead, &conf, 500.0f);
-
-    // build a pitch ramp so the lag actually selects different ring entries
-    for (int i = 0; i < AGR_PITCH_RING; i++) {
-        imu.pitch = (float) i * 0.1f;
-        t_now.now = 1000 + (systime_t) i * 20;
-        host_now_ticks = t_now.now;
-        agr_update(&a_now, &motor, &imu, &t_now, &conf, 0.002f);
-        agr_update(&a_ahead, &motor, &imu, &t_now, &conf, 0.002f);
+    // flat cruise: equal ranges, level pitch → setpoint ~0, all gates up
+    for (int i = 0; i < 2000; i++) {
+        feed(&a, 0, 540, (uint8_t) i);
+        feed(&a, 1, 540, (uint8_t) i);
+        advance_distance(0.01f);
+        agr_update(&a, &motor, &imu, &tm, &cfg, 0.002f);
     }
+    CHECK(a.gates_f == 31.0f);
+    CHECK(fabsf(a.setpoint) < 0.1f);
 
-    uint8_t rf[AGR_FRAME_DLC] = {0x01, 0x2C, 200, 2};  // 300 mm
+    // uphill ahead: rear reads longer → γ positive → nose-up setpoint builds over ~filter_m
+    // (front longer would be downhill: q̂ = +, γ = pitch − q̂ = −)
+    for (int i = 0; i < 2000; i++) {
+        feed(&a, 0, 540, (uint8_t) i);
+        feed(&a, 1, 700, (uint8_t) i);
+        advance_distance(0.01f);
+        agr_update(&a, &motor, &imu, &tm, &cfg, 0.002f);
+    }
+    float expect = 0.5f * (0.160f * 8.5f);   // strength · |q̂| (pitch stubbed level)
+    CHECK(a.setpoint > expect * 0.8f && a.setpoint <= expect + 0.01f);
 
-    host_now_ticks = t_now.now;  // exactly "now"
-    agr_handle_can_frame(&a_now, rf, AGR_FRAME_DLC);
-    host_now_ticks = t_now.now + 5;  // stamped after the tick was latched
-    agr_handle_can_frame(&a_ahead, rf, AGR_FRAME_DLC);
+    // rear stream stops: link_r drops, setpoint unwinds toward 0 with travel
+    for (int i = 0; i < 4000; i++) {
+        feed(&a, 0, 540, (uint8_t) i);
+        advance_time_past_timeout();
+        advance_distance(0.01f);
+        agr_update(&a, &motor, &imu, &tm, &cfg, 0.002f);
+    }
+    CHECK(((uint32_t) a.gates_f & 2u) == 0u);
+    CHECK(fabsf(a.setpoint) < 0.2f);
 
-    agr_update(&a_now, &motor, &imu, &t_now, &conf, 0.002f);
-    agr_update(&a_ahead, &motor, &imu, &t_now, &conf, 0.002f);
-
-    CHECK(memcmp(&a_now.profile, &a_ahead.profile, sizeof(AgrProfile)) == 0);
-
-    // staleness: a frame newer than the latched tick is not stale
-    AGR s;
-    agr_init(&s);
-    agr_configure(&s, &conf, 500.0f);
-    Time t_s = {0};
-    t_s.now = 1000;
-    s.last_rx_tick = 1005;  // newer than now
-    host_now_ticks = t_s.now;
-    agr_update(&s, &motor, &imu, &t_s, &conf, 0.002f);
-    CHECK(s.trust.link_ok);
-
-    T_REPORT();
+    // floor bites where tracking cannot: trust down (front link lost, γ_f unwound to ~0)
+    // while the rear beam watches the tail close on ground. Last pair (540, 220):
+    // q̂ = (0.540−0.220)·8.5 = 2.72°; c_r = 0.220·sin(17° + 2.72°) ≈ 0.074 m < floor 0.08
+    // → ceiling = 8·(0.074−0.080)/0.08 ≈ −0.58°: active push with zero tracking demand.
+    cfg.agr_floor_cm = 8.0f;
+    cfg.agr_band_cm = 8.0f;
+    agr_configure(&a, &cfg, 500.0f);
+    restore_time();
+    for (int i = 0; i < 500; i++) {           // re-establish the pair and trust
+        feed(&a, 0, 540, (uint8_t) i);
+        feed(&a, 1, 220, (uint8_t) i);
+        advance_distance(0.01f);
+        agr_update(&a, &motor, &imu, &tm, &cfg, 0.002f);
+    }
+    for (int i = 0; i < 4000; i++) {           // front dies; tracking unwinds; floor holds
+        feed(&a, 1, 220, (uint8_t) i);
+        advance_time_past_timeout();
+        advance_distance(0.01f);
+        agr_update(&a, &motor, &imu, &tm, &cfg, 0.002f);
+    }
+    CHECK(a.setpoint < -0.4f);                // without the floor stage this ends ≈ 0
+    return t_done("test_agr");
 }
