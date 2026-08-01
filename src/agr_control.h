@@ -36,7 +36,7 @@ float agr_deadzone_deg(float x_deg, float dz_deg);
 typedef struct { float lo_deg, hi_deg; } AgrFloorBounds;
 
 AgrFloorBounds agr_floor_bounds(
-    float c_f_m, float c_r_m, float floor_m, float band_m,
+    float c_f_m, float c_r_m, bool have_f, bool have_r, float floor_m, float band_m,
     float clamp_up_deg, float clamp_down_deg);
 float agr_floor_apply(float sp_deg, AgrFloorBounds b);
 

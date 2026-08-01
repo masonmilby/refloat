@@ -32,19 +32,21 @@ static float floor_saturate(float v, float clamp_up_deg, float clamp_down_deg) {
 }
 
 AgrFloorBounds agr_floor_bounds(
-    float c_f_m, float c_r_m, float floor_m, float band_m,
+    float c_f_m, float c_r_m, bool have_f, bool have_r, float floor_m, float band_m,
     float clamp_up_deg, float clamp_down_deg
 ) {
     AgrFloorBounds b = {.lo_deg = -clamp_down_deg, .hi_deg = clamp_up_deg};
     if (floor_m <= 0.0f || band_m <= 0.0f) {
         return b;
     }
-    b.hi_deg = floor_saturate(
-        clamp_up_deg * (c_r_m - floor_m) / band_m, clamp_up_deg, clamp_down_deg
-    );
-    b.lo_deg = floor_saturate(
-        -clamp_down_deg * (c_f_m - floor_m) / band_m, clamp_up_deg, clamp_down_deg
-    );
+    // a side with no finite held range or a dead link has no clearance to protect
+    // from — its bound releases to the static clamp instead of reading as ground.
+    b.hi_deg = have_r
+        ? floor_saturate(clamp_up_deg * (c_r_m - floor_m) / band_m, clamp_up_deg, clamp_down_deg)
+        : clamp_up_deg;
+    b.lo_deg = have_f
+        ? floor_saturate(-clamp_down_deg * (c_f_m - floor_m) / band_m, clamp_up_deg, clamp_down_deg)
+        : -clamp_down_deg;
     return b;
 }
 

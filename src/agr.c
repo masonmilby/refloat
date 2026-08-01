@@ -61,8 +61,10 @@ void agr_init(AGR *agr) {
 void agr_reset(AGR *agr) {
     agr_ptrust_init(&agr->trust);
     agr_sfilt_init(&agr->sfilt);
-    agr->r_f_m = 0.0f;
-    agr->r_r_m = 0.0f;
+    // NaN, not 0 — a range of 0 reads as "beam touching the ground" and the floor
+    // stage would command an active push before either side has ever reported.
+    agr->r_f_m = NAN;
+    agr->r_r_m = NAN;
     agr->q_deg = 0.0f;
     agr->gamma_f_deg = 0.0f;
     agr->c_f_m = 0.0f;
@@ -99,24 +101,38 @@ void agr_configure(AGR *agr, const RefloatConfig *config, float frequency) {
     band_cm = band_cm > 0.0f ? (band_cm < 30.0f ? band_cm : 30.0f) : 0.0f;
     agr->tuning.band_m = band_cm * 0.01f;
 
+    // cal/geometry params land inert on NaN, not at a clamp boundary — a boundary
+    // is itself an active (wrong) value here, not a safe default. Gain/sum_ref
+    // land at 0: the pair gate then refuses trust and tracking stays dark while
+    // the floor (driven by clearance, not q̂) keeps working — the intended
+    // degraded state, not a crash.
     float zero_mm = config->agr_cal_zero_mm;
-    zero_mm = zero_mm > -500.0f ? (zero_mm < 500.0f ? zero_mm : 500.0f) : -500.0f;
-    agr->cal.zero_m = zero_mm * 0.001f;
+    float zero_mm_c = isfinite(zero_mm)
+        ? (zero_mm > -500.0f ? (zero_mm < 500.0f ? zero_mm : 500.0f) : -500.0f)
+        : 0.0f;
+    agr->cal.zero_m = zero_mm_c * 0.001f;
 
     float gain = config->agr_cal_gain;
-    agr->cal.gain_deg_per_m = gain > 0.0f ? (gain < 50.0f ? gain : 50.0f) : 0.0f;
+    agr->cal.gain_deg_per_m = isfinite(gain) ? (gain > 0.0f ? (gain < 50.0f ? gain : 50.0f) : 0.0f)
+                                              : 0.0f;
 
     float sum_ref_mm = config->agr_cal_sum_ref_mm;
-    sum_ref_mm = sum_ref_mm > 0.0f ? (sum_ref_mm < 3000.0f ? sum_ref_mm : 3000.0f) : 0.0f;
-    agr->cal.sum_ref_m = sum_ref_mm * 0.001f;
+    float sum_ref_mm_c = isfinite(sum_ref_mm)
+        ? (sum_ref_mm > 0.0f ? (sum_ref_mm < 3000.0f ? sum_ref_mm : 3000.0f) : 0.0f)
+        : 0.0f;
+    agr->cal.sum_ref_m = sum_ref_mm_c * 0.001f;
 
     float angle_f = config->agr_mount_angle_front;
-    angle_f = angle_f > 5.0f ? (angle_f < 45.0f ? angle_f : 45.0f) : 5.0f;
-    agr->cal.theta_f_rad = angle_f * AGR_DEG2RAD;
+    float angle_f_c = isfinite(angle_f)
+        ? (angle_f > 5.0f ? (angle_f < 45.0f ? angle_f : 45.0f) : 5.0f)
+        : 17.0f;
+    agr->cal.theta_f_rad = angle_f_c * AGR_DEG2RAD;
 
     float angle_r = config->agr_mount_angle_rear;
-    angle_r = angle_r > 5.0f ? (angle_r < 45.0f ? angle_r : 45.0f) : 5.0f;
-    agr->cal.theta_r_rad = angle_r * AGR_DEG2RAD;
+    float angle_r_c = isfinite(angle_r)
+        ? (angle_r > 5.0f ? (angle_r < 45.0f ? angle_r : 45.0f) : 5.0f)
+        : 17.0f;
+    agr->cal.theta_r_rad = angle_r_c * AGR_DEG2RAD;
 
     float lag_ms = config->agr_lag_ms;
     lag_ms = lag_ms > 0.0f ? (lag_ms < 100.0f ? lag_ms : 100.0f) : 0.0f;
@@ -255,16 +271,27 @@ void agr_update(
     if (!isnan(r_r)) {
         agr->r_r_m = r_r;
     }
+    // a side "has" clearance only while it holds a finite range AND its link is
+    // up — a dead link keeps the last range forever, and that must not keep
+    // reading as an active reason to hold the floor's push.
+    bool have_f = isfinite(agr->r_f_m) && link_f;
+    bool have_r = isfinite(agr->r_r_m) && link_r;
+
     agr->q_deg = agr_chord_q_deg(&agr->cal, agr->r_f_m, agr->r_r_m);
     agr->sum_resid_m = agr_chord_sum_resid_m(&agr->cal, agr->r_f_m, agr->r_r_m);
-    agr->c_f_m = agr_clearance_m(agr->r_f_m, agr->cal.theta_f_rad, agr->q_deg, true);
-    agr->c_r_m = agr_clearance_m(agr->r_r_m, agr->cal.theta_r_rad, agr->q_deg, false);
+    // clearance/tracking fall back to q̂=0 (deck-parallel) whenever the pair isn't
+    // both present yet — q̂ itself is honestly NaN in that window (telemetry
+    // above), but a side that does have a range still wants a finite, if
+    // approximate, read rather than poisoning everything downstream with NaN.
+    float geom_q_deg = isnan(agr->q_deg) ? 0.0f : agr->q_deg;
+    agr->c_f_m = agr_clearance_m(agr->r_f_m, agr->cal.theta_f_rad, geom_q_deg, true);
+    agr->c_r_m = agr_clearance_m(agr->r_r_m, agr->cal.theta_r_rad, geom_q_deg, false);
 
     float ds_m = odometry_delta_m(agr, motor);
     agr_ptrust_update(&agr->trust, link_f, link_r, agr->sum_resid_m, ds_m);
 
     float pitch_deg = agr_pitch_ring_at(&agr->pitch_ring, agr->lag_ticks) * AGR_RAD2DEG;
-    float gamma_deg = pitch_deg - agr->q_deg;
+    float gamma_deg = pitch_deg - geom_q_deg;
     agr->gamma_f_deg = agr_sfilt_update(
         &agr->sfilt, gamma_deg, ds_m, agr->trust.trusted ? 1.0f : 0.0f, agr->tuning.filter_m
     );
@@ -278,7 +305,7 @@ void agr_update(
     agr_slewf(&agr->setpoint, raw, agr->tuning.slew_deg_s * dt);
 
     AgrFloorBounds bounds = agr_floor_bounds(
-        agr->c_f_m, agr->c_r_m, agr->tuning.floor_m, agr->tuning.band_m,
+        agr->c_f_m, agr->c_r_m, have_f, have_r, agr->tuning.floor_m, agr->tuning.band_m,
         agr->tuning.clamp_up_deg, agr->tuning.clamp_down_deg
     );
     agr->setpoint = agr_floor_apply(agr->setpoint, bounds);
@@ -287,7 +314,11 @@ void agr_update(
         | (agr->trust.valid_f_ok ? 4 : 0) | (agr->trust.valid_r_ok ? 8 : 0)
         | (agr->trust.pair_ok ? 16 : 0));
 
-    if (agr->cal_running) {
+    // gate on a freshly-drained sane pair this tick, not the held values — the
+    // main loop runs ~5x the ~100 Hz frame rate, and feeding the held pair every
+    // tick both inflates n against AGR_CAL_MIN_N and pairs moving pitch with a
+    // frozen range for 4 of every 5 ticks.
+    if (agr->cal_running && !isnan(r_f) && !isnan(r_r)) {
         cal_feed_tick(agr, dt);
     }
 }
