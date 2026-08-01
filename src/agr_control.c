@@ -111,3 +111,28 @@ void agr_cond_winddown(AgrCond *c) {
     c->setpoint *= 0.995f;
     c->ema.value *= 0.995f;
 }
+
+void agr_sfilt_init(AgrSpatialFilter *f) {
+    f->y_deg = 0.0f;
+}
+
+float agr_sfilt_update(
+    AgrSpatialFilter *f, float gamma_deg, float ds_m, float trust01, float filter_m
+) {
+    float target = trust01 * gamma_deg;
+    if (filter_m <= 0.0f) {
+        f->y_deg = target;
+        return f->y_deg;
+    }
+    float a = ds_m / (ds_m + filter_m);
+    f->y_deg += a * (target - f->y_deg);
+    return f->y_deg;
+}
+
+float agr_deadzone_deg(float x_deg, float dz_deg) {
+    float mag = fabsf(x_deg) - dz_deg;
+    if (mag <= 0.0f) {
+        return 0.0f;
+    }
+    return x_deg > 0.0f ? mag : -mag;
+}

@@ -38,6 +38,13 @@ typedef struct {
     float setpoint;
 } AgrCond;
 
+typedef struct { float y_deg; } AgrSpatialFilter;
+
+void agr_sfilt_init(AgrSpatialFilter *f);
+float agr_sfilt_update(
+    AgrSpatialFilter *f, float gamma_deg, float ds_m, float trust01, float filter_m);
+float agr_deadzone_deg(float x_deg, float dz_deg);
+
 void agr_trust_init(AgrTrust *t);
 void agr_trust_sample(AgrTrust *t, bool valid);
 void agr_trust_update(
