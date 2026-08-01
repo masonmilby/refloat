@@ -2738,7 +2738,7 @@ p, li { white-space: pre-wrap; }
             <longName>AGR CAN ID</longName>
             <type>2</type>
             <transmittable>1</transmittable>
-            <description>&lt;!DOCTYPE HTML PUBLIC &quot;-//W3C//DTD HTML 4.0//EN&quot; &quot;http://www.w3.org/TR/REC-html40/strict.dtd&quot;&gt;&lt;html&gt;&lt;head&gt;&lt;meta name=&quot;qrichtext&quot; content=&quot;1&quot; /&gt;&lt;/head&gt;&lt;body&gt;&lt;p&gt;Standard CAN ID of the range frame (node base + 0).&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</description>
+            <description>Standard CAN ID of the range frame (node base + 0).</description>
             <cDefine>CFG_DFLT_AGR_CAN_ID</cDefine>
             <editorScale>1</editorScale>
             <editAsPercentage>0</editAsPercentage>

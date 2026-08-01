@@ -2739,6 +2739,10 @@ static void terminal_agr_cal(int argc, const char **argv) {
         return;
     }
     if (str_eq(argv[1], "start")) {
+        if (d->motor.abs_erpm > 100) {
+            VESC_IF->printf("agr_cal start: refused -- board is moving\n");
+            return;
+        }
         if (!a->trust.link_f_ok || !a->trust.link_r_ok) {
             VESC_IF->printf("agr_cal start: refused -- front/rear link not both up\n");
             return;
@@ -2769,6 +2773,14 @@ static void terminal_agr_cal(int argc, const char **argv) {
             );
         }
     } else if (str_eq(argv[1], "apply")) {
+        if (d->state.mode != MODE_NORMAL) {
+            VESC_IF->printf("agr_cal apply: refused -- handtest/flywheel active\n");
+            return;
+        }
+        if (d->state.state == STATE_RUNNING || d->motor.abs_erpm > 100) {
+            VESC_IF->printf("agr_cal apply: refused -- board is running or moving\n");
+            return;
+        }
         if (!a->cal_fit.accepted) {
             VESC_IF->printf("agr_cal apply: refused -- no accepted fit -- run start/stop first\n");
             return;
