@@ -1,6 +1,6 @@
 // forks/refloat/tests/test_trust.c
-#include "agr_control.h"
 #include "t.h"
+#include "agr_control.h"
 
 int main(void) {
     AgrPairTrust t;

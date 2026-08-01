@@ -25,9 +25,7 @@ void agr_cal_init(AgrCalState *s) {
     s->pitch_max_deg = -1e9f;
 }
 
-void agr_cal_feed(
-    AgrCalState *s, const float *pitch_hist_deg, float diff_m, float sum_m
-) {
+void agr_cal_feed(AgrCalState *s, const float *pitch_hist_deg, float diff_m, float sum_m) {
     for (int k = 0; k < AGR_CAL_LAGS; k++) {
         AgrCalAccum *a = &s->acc[k];
         float x = pitch_hist_deg[k];
@@ -85,7 +83,6 @@ AgrCalFit agr_cal_solve(const AgrCalState *s) {
     f.gain_deg_per_m = 1.0f / best_slope;
     f.zero_m = best_icept;
     f.sum_ref_m = s->sum_n > 0 ? s->sum_acc / (float) s->sum_n : 0.0f;
-    f.accepted =
-        best_r2 >= AGR_CAL_MIN_R2 && f.span_deg >= AGR_CAL_MIN_SPAN_DEG && s->sum_n > 0;
+    f.accepted = best_r2 >= AGR_CAL_MIN_R2 && f.span_deg >= AGR_CAL_MIN_SPAN_DEG && s->sum_n > 0;
     return f;
 }

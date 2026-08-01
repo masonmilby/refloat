@@ -1,6 +1,6 @@
 // forks/refloat/tests/test_sfilt.c
-#include "agr_control.h"
 #include "t.h"
+#include "agr_control.h"
 
 #include <math.h>
 

@@ -26,21 +26,32 @@ typedef struct {
     float pair_dev_m;
 } AgrPairTrust;
 
-typedef struct { float y_deg; } AgrSpatialFilter;
+typedef struct {
+    float y_deg;
+} AgrSpatialFilter;
 
 void agr_sfilt_init(AgrSpatialFilter *f);
 float agr_sfilt_update(
-    AgrSpatialFilter *f, float gamma_deg, float ds_m, float trust01, float filter_m);
+    AgrSpatialFilter *f, float gamma_deg, float ds_m, float trust01, float filter_m
+);
 float agr_deadzone_deg(float x_deg, float dz_deg);
 
-typedef struct { float lo_deg, hi_deg; } AgrFloorBounds;
+typedef struct {
+    float lo_deg, hi_deg;
+} AgrFloorBounds;
 
 AgrFloorBounds agr_floor_bounds(
-    float c_f_m, float c_r_m, bool have_f, bool have_r, float floor_m, float band_m,
-    float clamp_up_deg, float clamp_down_deg);
+    float c_f_m,
+    float c_r_m,
+    bool have_f,
+    bool have_r,
+    float floor_m,
+    float band_m,
+    float clamp_up_deg,
+    float clamp_down_deg
+);
 float agr_floor_apply(float sp_deg, AgrFloorBounds b);
 
 void agr_ptrust_init(AgrPairTrust *t);
 void agr_ptrust_sample(AgrPairTrust *t, bool front, bool valid);
-void agr_ptrust_update(
-    AgrPairTrust *t, bool link_f, bool link_r, float sum_resid_m, float ds_m);
+void agr_ptrust_update(AgrPairTrust *t, bool link_f, bool link_r, float sum_resid_m, float ds_m);

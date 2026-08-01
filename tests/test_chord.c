@@ -51,11 +51,11 @@ int main(void) {
     CHECK(cr > cf);
 
     // sanity gate: sentinel, blind zone, ceiling, grazing depression
-    CHECK(!agr_sample_sane(0xFFFF, 0.3f, 3.0f));            // no-return sentinel
-    CHECK(!agr_sample_sane(80, 0.3f, 3.0f));                // 0.08 m: inside blind zone
-    CHECK(!agr_sample_sane(3500, 0.3f, 3.0f));              // beyond ceiling
-    CHECK(!agr_sample_sane(600, 0.02f, 3.0f));              // beam nearly at horizon
-    CHECK(agr_sample_sane(600, 0.3f, 3.0f));                // plausible ground
-    CHECK(!agr_sample_sane(600, 0.3f, NAN));                // NaN ceiling: must reject
+    CHECK(!agr_sample_sane(0xFFFF, 0.3f, 3.0f));  // no-return sentinel
+    CHECK(!agr_sample_sane(80, 0.3f, 3.0f));  // 0.08 m: inside blind zone
+    CHECK(!agr_sample_sane(3500, 0.3f, 3.0f));  // beyond ceiling
+    CHECK(!agr_sample_sane(600, 0.02f, 3.0f));  // beam nearly at horizon
+    CHECK(agr_sample_sane(600, 0.3f, 3.0f));  // plausible ground
+    CHECK(!agr_sample_sane(600, 0.3f, NAN));  // NaN ceiling: must reject
     return t_done("test_chord");
 }

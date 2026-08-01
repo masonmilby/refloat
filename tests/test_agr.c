@@ -53,8 +53,8 @@ int main(void) {
     cfg.agr_deadzone = 0.0f;
     cfg.agr_clamp_up = 8.0f;
     cfg.agr_clamp_down = 8.0f;
-    cfg.agr_slew = 100.0f;             // wide open so the filter is what's measured
-    cfg.agr_floor_cm = 0.0f;           // floor off for the tracking checks
+    cfg.agr_slew = 100.0f;  // wide open so the filter is what's measured
+    cfg.agr_floor_cm = 0.0f;  // floor off for the tracking checks
     cfg.agr_cal_zero_mm = 0.0f;
     cfg.agr_cal_gain = 8.5f;
     cfg.agr_cal_sum_ref_mm = 1080.0f;
@@ -79,7 +79,7 @@ int main(void) {
         advance_distance(0.01f);
         agr_update(&a, &motor, &imu, &tm, &cfg, 0.002f);
     }
-    float expect = 0.5f * (0.160f * 8.5f);   // strength · |q̂| (pitch stubbed level)
+    float expect = 0.5f * (0.160f * 8.5f);  // strength · |q̂| (pitch stubbed level)
     CHECK(a.setpoint > expect * 0.8f && a.setpoint <= expect + 0.01f);
 
     // pitch actually contributes: constant nonzero tilt, equal ranges (q̂ = 0),
@@ -96,7 +96,7 @@ int main(void) {
             advance_distance(0.01f);
             agr_update(&d, &motor, &imu, &tm, &cfg, 0.002f);
         }
-        float pitch_expect = 0.5f * 2.0f;   // strength · pitch_deg (q̂ = 0)
+        float pitch_expect = 0.5f * 2.0f;  // strength · pitch_deg (q̂ = 0)
         CHECK(d.setpoint > pitch_expect * 0.8f && d.setpoint <= pitch_expect + 0.01f);
         imu.pitch = 0.0f;
     }
@@ -107,25 +107,25 @@ int main(void) {
     {
         AGR e;
         RefloatConfig lag_cfg = cfg;
-        lag_cfg.agr_lag_ms = 6.0f;           // 3 ticks of lag @ 500 Hz
+        lag_cfg.agr_lag_ms = 6.0f;  // 3 ticks of lag @ 500 Hz
         agr_init(&e);
         agr_configure(&e, &lag_cfg, 500.0f);
         imu.pitch = 0.0f;
-        for (int i = 0; i < 500; i++) {       // settle at pitch = 0
+        for (int i = 0; i < 500; i++) {  // settle at pitch = 0
             feed(&e, 0, 540, (uint8_t) i);
             feed(&e, 1, 540, (uint8_t) i);
             advance_distance(0.01f);
             agr_update(&e, &motor, &imu, &tm, &lag_cfg, 0.002f);
         }
-        imu.pitch = 4.0f;                     // step
-        for (int i = 0; i < 3; i++) {          // still inside the lag window
+        imu.pitch = 4.0f;  // step
+        for (int i = 0; i < 3; i++) {  // still inside the lag window
             feed(&e, 0, 540, (uint8_t) i);
             feed(&e, 1, 540, (uint8_t) i);
             advance_distance(0.01f);
             agr_update(&e, &motor, &imu, &tm, &lag_cfg, 0.002f);
         }
-        CHECK(fabsf(e.gamma_f_deg) < 0.05f);   // lagged read hasn't seen the step yet
-        for (int i = 0; i < 2000; i++) {       // well past the lag; the step must land
+        CHECK(fabsf(e.gamma_f_deg) < 0.05f);  // lagged read hasn't seen the step yet
+        for (int i = 0; i < 2000; i++) {  // well past the lag; the step must land
             feed(&e, 0, 540, (uint8_t) i);
             feed(&e, 1, 540, (uint8_t) i);
             advance_distance(0.01f);
@@ -166,19 +166,19 @@ int main(void) {
         CHECK(fabsf(b.setpoint) < 0.1f);
     }
 
-    for (int i = 0; i < 500; i++) {           // re-establish the pair and trust
+    for (int i = 0; i < 500; i++) {  // re-establish the pair and trust
         feed(&a, 0, 540, (uint8_t) i);
         feed(&a, 1, 220, (uint8_t) i);
         advance_distance(0.01f);
         agr_update(&a, &motor, &imu, &tm, &cfg, 0.002f);
     }
-    for (int i = 0; i < 4000; i++) {           // front dies; tracking unwinds; floor holds
+    for (int i = 0; i < 4000; i++) {  // front dies; tracking unwinds; floor holds
         feed(&a, 1, 220, (uint8_t) i);
         advance_time_past_timeout();
         advance_distance(0.01f);
         agr_update(&a, &motor, &imu, &tm, &cfg, 0.002f);
     }
-    CHECK(a.setpoint < -0.4f);                // without the floor stage this ends ≈ 0
+    CHECK(a.setpoint < -0.4f);  // without the floor stage this ends ≈ 0
 
     // rear now dies too: a lost beam removes ITS end's floor protection — the
     // held push must release toward the corridor-free value at slew rate,
@@ -201,7 +201,7 @@ int main(void) {
         restore_time();
         feed(&c, 0, 540, 0);
         feed(&c, 1, 540, 0);
-        c.last_rx_f_tick = 5;              // race: stamped newer than the "now" below
+        c.last_rx_f_tick = 5;  // race: stamped newer than the "now" below
         tm.now = 0;
         host_now_ticks = 0;
         agr_update(&c, &motor, &imu, &tm, &cfg, 0.002f);
@@ -218,7 +218,7 @@ int main(void) {
         g.cal_running = true;
         int fed_ticks = 0;
         for (int i = 0; i < 100; i++) {
-            if (i % 5 == 0) {               // ~100 Hz real frames over a 500 Hz loop
+            if (i % 5 == 0) {  // ~100 Hz real frames over a 500 Hz loop
                 feed(&g, 0, 540, (uint8_t) (i / 5));
                 feed(&g, 1, 540, (uint8_t) (i / 5));
                 fed_ticks++;

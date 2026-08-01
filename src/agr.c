@@ -49,7 +49,7 @@ void agr_init(AGR *agr) {
     agr->last_distance = 0.0f;
     agr->cal_running = false;
     agr_cal_init(&agr->cal_state);
-    agr->cal_fit = (AgrCalFit) {0};
+    agr->cal_fit = (AgrCalFit){0};
     agr->node_status = 0.0f;
     agr->node_gate_pct = 0.0f;
     agr->node_sat = 0.0f;
@@ -88,7 +88,8 @@ void agr_configure(AGR *agr, const RefloatConfig *config, float frequency) {
     agr->tuning.clamp_up_deg = clamp_up > 0.0f ? (clamp_up < 15.0f ? clamp_up : 15.0f) : 0.0f;
 
     float clamp_down = config->agr_clamp_down;
-    agr->tuning.clamp_down_deg = clamp_down > 0.0f ? (clamp_down < 15.0f ? clamp_down : 15.0f) : 0.0f;
+    agr->tuning.clamp_down_deg =
+        clamp_down > 0.0f ? (clamp_down < 15.0f ? clamp_down : 15.0f) : 0.0f;
 
     float slew = config->agr_slew;
     agr->tuning.slew_deg_s = slew > 1.0f ? (slew < 30.0f ? slew : 30.0f) : 1.0f;
@@ -113,8 +114,8 @@ void agr_configure(AGR *agr, const RefloatConfig *config, float frequency) {
     agr->cal.zero_m = zero_mm_c * 0.001f;
 
     float gain = config->agr_cal_gain;
-    agr->cal.gain_deg_per_m = isfinite(gain) ? (gain > 0.0f ? (gain < 50.0f ? gain : 50.0f) : 0.0f)
-                                              : 0.0f;
+    agr->cal.gain_deg_per_m =
+        isfinite(gain) ? (gain > 0.0f ? (gain < 50.0f ? gain : 50.0f) : 0.0f) : 0.0f;
 
     float sum_ref_mm = config->agr_cal_sum_ref_mm;
     float sum_ref_mm_c = isfinite(sum_ref_mm)
@@ -123,15 +124,13 @@ void agr_configure(AGR *agr, const RefloatConfig *config, float frequency) {
     agr->cal.sum_ref_m = sum_ref_mm_c * 0.001f;
 
     float angle_f = config->agr_mount_angle_front;
-    float angle_f_c = isfinite(angle_f)
-        ? (angle_f > 5.0f ? (angle_f < 45.0f ? angle_f : 45.0f) : 5.0f)
-        : 17.0f;
+    float angle_f_c =
+        isfinite(angle_f) ? (angle_f > 5.0f ? (angle_f < 45.0f ? angle_f : 45.0f) : 5.0f) : 17.0f;
     agr->cal.theta_f_rad = angle_f_c * AGR_DEG2RAD;
 
     float angle_r = config->agr_mount_angle_rear;
-    float angle_r_c = isfinite(angle_r)
-        ? (angle_r > 5.0f ? (angle_r < 45.0f ? angle_r : 45.0f) : 5.0f)
-        : 17.0f;
+    float angle_r_c =
+        isfinite(angle_r) ? (angle_r > 5.0f ? (angle_r < 45.0f ? angle_r : 45.0f) : 5.0f) : 17.0f;
     agr->cal.theta_r_rad = angle_r_c * AGR_DEG2RAD;
 
     float lag_ms = config->agr_lag_ms;
@@ -296,8 +295,7 @@ void agr_update(
         &agr->sfilt, gamma_deg, ds_m, agr->trust.trusted ? 1.0f : 0.0f, agr->tuning.filter_m
     );
 
-    float raw =
-        agr->tuning.strength * agr_deadzone_deg(agr->gamma_f_deg, agr->tuning.deadzone_deg);
+    float raw = agr->tuning.strength * agr_deadzone_deg(agr->gamma_f_deg, agr->tuning.deadzone_deg);
     raw = raw > -agr->tuning.clamp_down_deg
         ? (raw < agr->tuning.clamp_up_deg ? raw : agr->tuning.clamp_up_deg)
         : -agr->tuning.clamp_down_deg;
@@ -305,14 +303,20 @@ void agr_update(
     agr_slewf(&agr->setpoint, raw, agr->tuning.slew_deg_s * dt);
 
     AgrFloorBounds bounds = agr_floor_bounds(
-        agr->c_f_m, agr->c_r_m, have_f, have_r, agr->tuning.floor_m, agr->tuning.band_m,
-        agr->tuning.clamp_up_deg, agr->tuning.clamp_down_deg
+        agr->c_f_m,
+        agr->c_r_m,
+        have_f,
+        have_r,
+        agr->tuning.floor_m,
+        agr->tuning.band_m,
+        agr->tuning.clamp_up_deg,
+        agr->tuning.clamp_down_deg
     );
     agr->setpoint = agr_floor_apply(agr->setpoint, bounds);
 
-    agr->gates_f = (float) ((agr->trust.link_f_ok ? 1 : 0) | (agr->trust.link_r_ok ? 2 : 0)
-        | (agr->trust.valid_f_ok ? 4 : 0) | (agr->trust.valid_r_ok ? 8 : 0)
-        | (agr->trust.pair_ok ? 16 : 0));
+    agr->gates_f = (float) ((agr->trust.link_f_ok ? 1 : 0) | (agr->trust.link_r_ok ? 2 : 0) |
+                            (agr->trust.valid_f_ok ? 4 : 0) | (agr->trust.valid_r_ok ? 8 : 0) |
+                            (agr->trust.pair_ok ? 16 : 0));
 
     // gate on a freshly-drained sane pair this tick, not the held values — the
     // main loop runs ~5x the ~100 Hz frame rate, and feeding the held pair every

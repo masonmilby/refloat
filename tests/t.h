@@ -21,8 +21,15 @@ static int t_checks = 0;
         t_checks++;                                                                                \
         if (fabsf((a) - (b)) > (eps)) {                                                            \
             t_failures++;                                                                          \
-            printf("FAIL %s:%d: %s=%f != %s=%f\n", __FILE__, __LINE__, #a, (double) (a), #b,       \
-                   (double) (b));                                                                  \
+            printf(                                                                                \
+                "FAIL %s:%d: %s=%f != %s=%f\n",                                                    \
+                __FILE__,                                                                          \
+                __LINE__,                                                                          \
+                #a,                                                                                \
+                (double) (a),                                                                      \
+                #b,                                                                                \
+                (double) (b)                                                                       \
+            );                                                                                     \
         }                                                                                          \
     } while (0)
 

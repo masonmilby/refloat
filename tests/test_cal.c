@@ -24,12 +24,12 @@
 static void rock(AgrCalState *s, int cycles, float noise_amp, unsigned *seed, float amp) {
     float hist[AGR_CAL_LAGS + 3] = {0};
     for (int i = 0; i < cycles * 100; i++) {
-        float ph = amp * sinf((float) i * 0.0628f);   // ±amp° rock, ~1 Hz at 100 Hz feed
+        float ph = amp * sinf((float) i * 0.0628f);  // ±amp° rock, ~1 Hz at 100 Hz feed
         for (int k = AGR_CAL_LAGS + 2; k > 0; k--) {
             hist[k] = hist[k - 1];
         }
         hist[0] = ph;
-        float pitch_lagged = hist[3];                   // truth: 12 ms of lag
+        float pitch_lagged = hist[3];  // truth: 12 ms of lag
         float noise = 0.0f;
         if (noise_amp > 0.0f) {
             *seed = *seed * 1103515245u + 12345u;
@@ -45,12 +45,12 @@ int main(void) {
     unsigned seed = 1;
     AgrCalState s;
     agr_cal_init(&s);
-    rock(&s, 10, 0.005f, &seed, 5.0f);      // 0.5 cm repeatability-class noise
+    rock(&s, 10, 0.005f, &seed, 5.0f);  // 0.5 cm repeatability-class noise
     AgrCalFit f = agr_cal_solve(&s);
     CHECK(f.accepted);
     CHECK(fabsf(f.zero_m - 0.018f) < 0.003f);
     CHECK(fabsf(f.gain_deg_per_m - 8.0f) < 0.4f);
-    CHECK(fabsf(f.lag_ms - 12.0f) < 4.1f);            // within one lag step
+    CHECK(fabsf(f.lag_ms - 12.0f) < 4.1f);  // within one lag step
     CHECK(fabsf(f.sum_ref_m - 1.081f) < 0.01f);
 
     // refusal: specular-class scatter kills r² (0.05 gives r² ≈ 0.996 — still above the
@@ -68,7 +68,7 @@ int main(void) {
     rock(&narrow, 10, 0.005f, &seed, 2.0f);
     AgrCalFit fs = agr_cal_solve(&narrow);
     CHECK(!fs.accepted);
-    CHECK(fs.span_deg < 6.0f && fs.r2 >= 0.98f);   // pins the refusal on the span gate specifically
+    CHECK(fs.span_deg < 6.0f && fs.r2 >= 0.98f);  // pins the refusal on the span gate specifically
 
     return t_done("test_cal");
 }

@@ -32,8 +32,14 @@ static float floor_saturate(float v, float clamp_up_deg, float clamp_down_deg) {
 }
 
 AgrFloorBounds agr_floor_bounds(
-    float c_f_m, float c_r_m, bool have_f, bool have_r, float floor_m, float band_m,
-    float clamp_up_deg, float clamp_down_deg
+    float c_f_m,
+    float c_r_m,
+    bool have_f,
+    bool have_r,
+    float floor_m,
+    float band_m,
+    float clamp_up_deg,
+    float clamp_down_deg
 ) {
     AgrFloorBounds b = {.lo_deg = -clamp_down_deg, .hi_deg = clamp_up_deg};
     if (floor_m <= 0.0f || band_m <= 0.0f) {
@@ -86,9 +92,7 @@ static void valid_gate(bool *ok, uint64_t bits, uint8_t n) {
     }
 }
 
-void agr_ptrust_update(
-    AgrPairTrust *t, bool link_f, bool link_r, float sum_resid_m, float ds_m
-) {
+void agr_ptrust_update(AgrPairTrust *t, bool link_f, bool link_r, float sum_resid_m, float ds_m) {
     t->link_f_ok = link_f;
     t->link_r_ok = link_r;
     valid_gate(&t->valid_f_ok, t->valid_f_bits, t->bits_f_n);
@@ -109,6 +113,5 @@ void agr_ptrust_update(
         t->pair_ok = t->pair_dev_m < AGR_PAIR_REARM_M;
     }
 
-    t->trusted =
-        t->link_f_ok && t->link_r_ok && t->valid_f_ok && t->valid_r_ok && t->pair_ok;
+    t->trusted = t->link_f_ok && t->link_r_ok && t->valid_f_ok && t->valid_r_ok && t->pair_ok;
 }
