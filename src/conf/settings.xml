@@ -2738,7 +2738,7 @@ p, li { white-space: pre-wrap; }
             <longName>AGR CAN ID</longName>
             <type>2</type>
             <transmittable>1</transmittable>
-            <description>Standard CAN ID of the range frame (node base + 0).</description>
+            <description>Standard CAN ID of the nose range frame (tail at +1, health at +2/+3) (node base + 0).</description>
             <cDefine>CFG_DFLT_AGR_CAN_ID</cDefine>
             <editorScale>1</editorScale>
             <editAsPercentage>0</editAsPercentage>

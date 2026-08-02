@@ -50,11 +50,16 @@ void agr_init(AGR *agr) {
     agr->cal_running = false;
     agr_cal_init(&agr->cal_state);
     agr->cal_fit = (AgrCalFit){0};
-    agr->node_status = 0.0f;
-    agr->node_gate_pct = 0.0f;
-    agr->node_sat = 0.0f;
-    agr->node_temp_c = 0.0f;
-    agr->node_cfg_crc = 0.0f;
+    agr->node_nose_status = 0.0f;
+    agr->node_nose_gate_pct = 0.0f;
+    agr->node_nose_sat = 0.0f;
+    agr->node_nose_temp_c = 0.0f;
+    agr->node_nose_cfg_crc = 0.0f;
+    agr->node_tail_status = 0.0f;
+    agr->node_tail_gate_pct = 0.0f;
+    agr->node_tail_sat = 0.0f;
+    agr->node_tail_temp_c = 0.0f;
+    agr->node_tail_cfg_crc = 0.0f;
     agr_reset(agr);
 }
 
@@ -193,15 +198,23 @@ bool agr_handle_can_frame(AGR *agr, uint16_t sid_offset, const uint8_t *data, ui
     return false;
 }
 
-void agr_handle_health_frame(AGR *agr, const uint8_t *data, uint8_t len) {
+void agr_handle_health_frame(AGR *agr, bool nose, const uint8_t *data, uint8_t len) {
     if (len < 7) {
         return;
     }
-    agr->node_status = (float) data[0];
-    agr->node_gate_pct = (float) data[1];
-    agr->node_sat = (float) data[2];
-    agr->node_temp_c = (float) data[4] - 64.0f;
-    agr->node_cfg_crc = (float) data[6];
+    if (nose) {
+        agr->node_nose_status = (float) data[0];
+        agr->node_nose_gate_pct = (float) data[1];
+        agr->node_nose_sat = (float) data[2];
+        agr->node_nose_temp_c = (float) data[4] - 64.0f;
+        agr->node_nose_cfg_crc = (float) data[6];
+    } else {
+        agr->node_tail_status = (float) data[0];
+        agr->node_tail_gate_pct = (float) data[1];
+        agr->node_tail_sat = (float) data[2];
+        agr->node_tail_temp_c = (float) data[4] - 64.0f;
+        agr->node_tail_cfg_crc = (float) data[6];
+    }
 }
 
 // ------------------------------------------------------------------

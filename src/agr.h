@@ -67,7 +67,8 @@ typedef struct {
     // telemetry mirrors
     float q_deg, gamma_f_deg, c_nose_m, c_tail_m, sum_resid_m;
     float gates_f, setpoint;
-    float node_status, node_gate_pct, node_sat, node_temp_c, node_cfg_crc;
+    float node_nose_status, node_nose_gate_pct, node_nose_sat, node_nose_temp_c, node_nose_cfg_crc;
+    float node_tail_status, node_tail_gate_pct, node_tail_sat, node_tail_temp_c, node_tail_cfg_crc;
 } AGR;
 
 void agr_init(AGR *agr);
@@ -76,4 +77,4 @@ void agr_configure(AGR *agr, const RefloatConfig *config, float frequency);
 void agr_update(AGR *agr, const MotorData *motor, const IMU *imu, const Time *time, float dt);
 void agr_winddown(AGR *agr);
 bool agr_handle_can_frame(AGR *agr, uint16_t sid_offset, const uint8_t *data, uint8_t len);
-void agr_handle_health_frame(AGR *agr, const uint8_t *data, uint8_t len);
+void agr_handle_health_frame(AGR *agr, bool nose, const uint8_t *data, uint8_t len);

@@ -60,7 +60,7 @@
     R(agr.c_nose_m, "agr.clear_nose")                                                              \
     R(agr.c_tail_m, "agr.clear_tail")                                                              \
     R(agr.sum_resid_m, "agr.sum_resid")                                                            \
-    R(agr.node_cfg_crc, "agr.node_crc")
+    R(agr.node_nose_cfg_crc, "agr.node_crc")
 
 #define RT_DATA_RUNTIME_ITEMS(S, R)                                                                \
     R(setpoint, "setpoint")                                                                        \

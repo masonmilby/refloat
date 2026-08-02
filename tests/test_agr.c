@@ -341,5 +341,32 @@ int main(void) {
         imu.pitch = 0.0f;
     }
 
+    // health frames land per-side: the wire dispatch tells nose and tail apart
+    // by CAN offset alone, so a mixed-up bool at the call site would silently
+    // cross-write the other side's mirrors — this is the only place that bites.
+    {
+        AGR m;
+        agr_init(&m);
+        uint8_t nose_frame[7] = {1, 12, 3, 0, 88, 0, 0xAB};
+        agr_handle_health_frame(&m, true, nose_frame, 7);
+        CHECK(m.node_nose_status == 1.0f);
+        CHECK(m.node_nose_gate_pct == 12.0f);
+        CHECK(m.node_nose_sat == 3.0f);
+        CHECK(m.node_nose_temp_c == 24.0f);  // 88 - 64
+        CHECK(m.node_nose_cfg_crc == (float) 0xAB);
+        CHECK(m.node_tail_status == 0.0f);
+        CHECK(m.node_tail_cfg_crc == 0.0f);
+
+        uint8_t tail_frame[7] = {2, 45, 6, 0, 100, 0, 0xCD};
+        agr_handle_health_frame(&m, false, tail_frame, 7);
+        CHECK(m.node_tail_status == 2.0f);
+        CHECK(m.node_tail_gate_pct == 45.0f);
+        CHECK(m.node_tail_sat == 6.0f);
+        CHECK(m.node_tail_temp_c == 36.0f);  // 100 - 64
+        CHECK(m.node_tail_cfg_crc == (float) 0xCD);
+        CHECK(m.node_nose_status == 1.0f);  // unchanged by the tail frame
+        CHECK(m.node_nose_cfg_crc == (float) 0xAB);
+    }
+
     return t_done("test_agr");
 }

@@ -2718,9 +2718,12 @@ static bool can_sid_callback(uint32_t id, uint8_t *data, uint8_t len) {
     if (id == d->float_conf.agr_can_id || id == (uint32_t) (d->float_conf.agr_can_id + 1)) {
         return agr_handle_can_frame(&d->agr, id - d->float_conf.agr_can_id, data, len);
     }
-    if (id == (uint32_t) (d->float_conf.agr_can_id + 2) ||
-        id == (uint32_t) (d->float_conf.agr_can_id + 3)) {
-        agr_handle_health_frame(&d->agr, data, len);
+    if (id == (uint32_t) (d->float_conf.agr_can_id + 2)) {
+        agr_handle_health_frame(&d->agr, true, data, len);
+        return true;
+    }
+    if (id == (uint32_t) (d->float_conf.agr_can_id + 3)) {
+        agr_handle_health_frame(&d->agr, false, data, len);
         return true;
     }
     return false;
