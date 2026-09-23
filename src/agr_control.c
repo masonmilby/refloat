@@ -96,6 +96,7 @@ static float window_frac(uint64_t bits, uint8_t n) {
 
 void agr_ptrust_init(AgrPairTrust *t) {
     *t = (AgrPairTrust){0};
+    t->pair_dev_m = AGR_PAIR_TRIP_M;
 }
 
 void agr_ptrust_sample(AgrPairTrust *t, bool nose, bool valid) {
@@ -117,10 +118,11 @@ static void valid_gate(bool *ok, uint64_t bits, uint8_t n) {
 }
 
 void agr_ptrust_update(
-    AgrPairTrust *t, bool link_nose, bool link_tail, float sum_resid_m, float ds_m
+    AgrPairTrust *t, bool link_nose, bool link_tail, bool calibrated, float sum_resid_m, float ds_m
 ) {
     t->link_nose_ok = link_nose;
     t->link_tail_ok = link_tail;
+    t->cal_ok = calibrated;
     valid_gate(&t->valid_nose_ok, t->valid_nose_bits, t->bits_nose_n);
     valid_gate(&t->valid_tail_ok, t->valid_tail_bits, t->bits_tail_n);
 
@@ -141,6 +143,6 @@ void agr_ptrust_update(
         t->pair_ok = t->pair_dev_m < AGR_PAIR_REARM_M;
     }
 
-    t->trusted =
-        t->link_nose_ok && t->link_tail_ok && t->valid_nose_ok && t->valid_tail_ok && t->pair_ok;
+    t->trusted = t->cal_ok && t->link_nose_ok && t->link_tail_ok && t->valid_nose_ok &&
+        t->valid_tail_ok && t->pair_ok;
 }

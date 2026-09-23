@@ -289,7 +289,9 @@ void agr_update(AGR *agr, const MotorData *motor, const IMU *imu, const Time *ti
     agr->c_tail_m = agr_clearance_m(agr->r_tail_m, agr->cal.theta_tail_rad, geom_q_deg, false);
 
     float ds_m = odometry_delta_m(agr, motor);
-    agr_ptrust_update(&agr->trust, link_nose, link_tail, agr->sum_resid_m, ds_m);
+    agr_ptrust_update(
+        &agr->trust, link_nose, link_tail, agr->cal.gain_deg_per_m > 0.0f, agr->sum_resid_m, ds_m
+    );
 
     bool have_nose = isfinite(agr->r_nose_m) && link_nose && agr->trust.valid_nose_ok;
     bool have_tail = isfinite(agr->r_tail_m) && link_tail && agr->trust.valid_tail_ok;
@@ -320,9 +322,10 @@ void agr_update(AGR *agr, const MotorData *motor, const IMU *imu, const Time *ti
         slew_step_deg
     );
 
-    agr->gates_f = (float) ((agr->trust.link_nose_ok ? 1 : 0) | (agr->trust.link_tail_ok ? 2 : 0) |
-                            (agr->trust.valid_nose_ok ? 4 : 0) |
-                            (agr->trust.valid_tail_ok ? 8 : 0) | (agr->trust.pair_ok ? 16 : 0));
+    agr->gates_f =
+        (float) ((agr->trust.link_nose_ok ? 1 : 0) | (agr->trust.link_tail_ok ? 2 : 0) |
+                 (agr->trust.valid_nose_ok ? 4 : 0) | (agr->trust.valid_tail_ok ? 8 : 0) |
+                 (agr->trust.pair_ok ? 16 : 0) | (agr->trust.cal_ok ? 32 : 0));
 
     if (agr->cal_running && !isnan(r_nose) && !isnan(r_tail)) {
         cal_feed_tick(agr, dt);

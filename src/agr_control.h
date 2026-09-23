@@ -38,7 +38,7 @@ typedef struct {
 typedef struct {
     uint64_t valid_nose_bits, valid_tail_bits;
     uint8_t bits_nose_n, bits_tail_n;
-    bool link_nose_ok, link_tail_ok, valid_nose_ok, valid_tail_ok, pair_ok;
+    bool link_nose_ok, link_tail_ok, valid_nose_ok, valid_tail_ok, pair_ok, cal_ok;
     bool trusted;
     float pair_dev_m;
 } AgrPairTrust;
@@ -67,5 +67,5 @@ float agr_ratchet_apply(
 void agr_ptrust_init(AgrPairTrust *t);
 void agr_ptrust_sample(AgrPairTrust *t, bool nose, bool valid);
 void agr_ptrust_update(
-    AgrPairTrust *t, bool link_nose, bool link_tail, float sum_resid_m, float ds_m
+    AgrPairTrust *t, bool link_nose, bool link_tail, bool calibrated, float sum_resid_m, float ds_m
 );

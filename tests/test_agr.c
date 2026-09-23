@@ -69,7 +69,7 @@ int main(void) {
         advance_distance(0.01f);
         agr_update(&a, &motor, &imu, &tm, 0.002f);
     }
-    CHECK(a.gates_f == 31.0f);
+    CHECK(a.gates_f == 63.0f);
     CHECK(fabsf(a.setpoint) < 0.1f);
 
     // uphill ahead: tail reads longer → γ positive → nose-up setpoint builds over ~filter_m
@@ -330,6 +330,14 @@ int main(void) {
         agr_configure(&p, &probe_cfg, 500.0f);
         CHECK(p.cal.sum_ref_m == 0.0f);
         imu.pitch = 5.0f;
+        for (int i = 0; i < 50; i++) {  // the first half metre after engage
+            feed(&p, 0, 540, (uint8_t) i);
+            feed(&p, 1, 540, (uint8_t) i);
+            advance_distance(0.01f);
+            agr_update(&p, &motor, &imu, &tm, 0.002f);
+        }
+        CHECK(!p.trust.trusted);
+        CHECK_NEAR(p.setpoint, 0.0f, 0.01f);
         for (int i = 0; i < 2000; i++) {
             feed(&p, 0, 540, (uint8_t) i);
             feed(&p, 1, 540, (uint8_t) i);
@@ -337,6 +345,20 @@ int main(void) {
             agr_update(&p, &motor, &imu, &tm, 0.002f);
         }
         CHECK(!p.trust.trusted);
+        CHECK_NEAR(p.setpoint, 0.0f, 0.01f);
+
+        // the gain guard alone, with the pair gate satisfied: force a matching sum
+        // reference past configure so the pair gate would re-arm, and the cal bit
+        // must still hold trust down
+        p.cal.sum_ref_m = 1.08f;
+        for (int i = 0; i < 2000; i++) {
+            feed(&p, 0, 540, (uint8_t) i);
+            feed(&p, 1, 540, (uint8_t) i);
+            advance_distance(0.01f);
+            agr_update(&p, &motor, &imu, &tm, 0.002f);
+        }
+        CHECK(p.trust.pair_ok && !p.trust.cal_ok && !p.trust.trusted);
+        CHECK(((uint32_t) p.gates_f & 32u) == 0u);
         CHECK_NEAR(p.setpoint, 0.0f, 0.01f);
         imu.pitch = 0.0f;
     }
