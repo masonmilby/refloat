@@ -131,13 +131,13 @@ void agr_configure(AGR *agr, const RefloatConfig *config, float frequency) {
     float angle_nose = config->agr_mount_angle_nose_deg;
     float angle_nose_c = isfinite(angle_nose)
         ? (angle_nose > 5.0f ? (angle_nose < 45.0f ? angle_nose : 45.0f) : 5.0f)
-        : 17.0f;
+        : 20.0f;
     agr->cal.theta_nose_rad = angle_nose_c * AGR_DEG2RAD;
 
     float angle_tail = config->agr_mount_angle_tail_deg;
     float angle_tail_c = isfinite(angle_tail)
         ? (angle_tail > 5.0f ? (angle_tail < 45.0f ? angle_tail : 45.0f) : 5.0f)
-        : 17.0f;
+        : 20.0f;
     agr->cal.theta_tail_rad = angle_tail_c * AGR_DEG2RAD;
 
     float lag_ms = config->agr_cal_lag_ms;

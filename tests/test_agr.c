@@ -297,7 +297,7 @@ int main(void) {
 
     // NaN-landing config values are inert, not actuating: cal outputs land at
     // {0, 0, 0} (gain 0 keeps q̂ = 0; sum_ref 0 keeps the pair gate refusing
-    // trust rather than reading a bogus residual) and mount angles land 17°.
+    // trust rather than reading a bogus residual) and mount angles land 20°.
     {
         AGR f;
         RefloatConfig nan_cfg = cfg;
@@ -311,8 +311,8 @@ int main(void) {
         CHECK(f.cal.zero_m == 0.0f);
         CHECK(f.cal.gain_deg_per_m == 0.0f);
         CHECK(f.cal.sum_ref_m == 0.0f);
-        CHECK(fabsf(f.cal.theta_nose_rad - 17.0f * AGR_DEG2RAD) < 1e-6f);
-        CHECK(fabsf(f.cal.theta_tail_rad - 17.0f * AGR_DEG2RAD) < 1e-6f);
+        CHECK(fabsf(f.cal.theta_nose_rad - 20.0f * AGR_DEG2RAD) < 1e-6f);
+        CHECK(fabsf(f.cal.theta_tail_rad - 20.0f * AGR_DEG2RAD) < 1e-6f);
     }
 
     // gain <= 0 means uncalibrated: sum_ref must land at 0 alongside it so the
