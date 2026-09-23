@@ -53,7 +53,7 @@ typedef struct {
     AgrPairTrust trust;
     AgrSpatialFilter sfilt;
 
-    float r_nose_m, r_tail_m;  // newest sane range per side, held between samples
+    float r_nose_m, r_tail_m;
     float lag_ticks;
     uint32_t timeout_ticks;
     float last_distance;
@@ -64,7 +64,6 @@ typedef struct {
     AgrCalState cal_state;
     AgrCalFit cal_fit;
 
-    // telemetry mirrors
     float q_deg, gamma_f_deg, c_nose_m, c_tail_m, sum_resid_m;
     float gates_f, setpoint;
     float node_nose_status, node_nose_gate_pct, node_nose_sat, node_nose_temp_c, node_nose_cfg_crc;

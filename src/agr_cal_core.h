@@ -32,8 +32,8 @@ typedef struct {
 } AgrCalAccum;
 
 typedef struct {
-    AgrCalAccum acc[AGR_CAL_LAGS];  // one per candidate lag
-    float sum_acc;  // running sum of (r_F + r_R)
+    AgrCalAccum acc[AGR_CAL_LAGS];
+    float sum_acc;
     uint32_t sum_n;
     float pitch_min_deg, pitch_max_deg;
 } AgrCalState;

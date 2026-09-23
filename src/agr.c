@@ -66,8 +66,6 @@ void agr_init(AGR *agr) {
 void agr_reset(AGR *agr) {
     agr_ptrust_init(&agr->trust);
     agr_sfilt_init(&agr->sfilt);
-    // NaN, not 0 — a range of 0 reads as "beam touching the ground" and the
-    // ratchet would enforce against it before either side has ever reported.
     agr->r_nose_m = NAN;
     agr->r_tail_m = NAN;
     agr->q_deg = 0.0f;
@@ -100,9 +98,6 @@ void agr_configure(AGR *agr, const RefloatConfig *config, float frequency) {
     float slew_max = config->agr_slew_max_deg_s;
     agr->tuning.slew_max_deg_s = slew_max > 1.0f ? (slew_max < 30.0f ? slew_max : 30.0f) : 1.0f;
 
-    // each end's minimum disables only that end (0 = the ratchet never holds or
-    // retreats off this side) — the two are independent, board-fixed, and a
-    // nose-0-tail-enforced (or vice versa) split is a supported asymmetric case.
     float clear_min_nose_cm = config->agr_clear_min_nose_cm;
     clear_min_nose_cm =
         clear_min_nose_cm > 0.0f ? (clear_min_nose_cm < 30.0f ? clear_min_nose_cm : 30.0f) : 0.0f;
@@ -113,11 +108,6 @@ void agr_configure(AGR *agr, const RefloatConfig *config, float frequency) {
         clear_min_tail_cm > 0.0f ? (clear_min_tail_cm < 30.0f ? clear_min_tail_cm : 30.0f) : 0.0f;
     agr->tuning.clear_min_tail_m = clear_min_tail_cm * 0.01f;
 
-    // cal/geometry params land inert on NaN, not at a clamp boundary — a boundary
-    // is itself an active (wrong) value here, not a safe default. Gain/sum_ref
-    // land at 0: the pair gate then refuses trust and tracking stays dark while
-    // the ratchet (driven by clearance, not q̂) keeps working — the intended
-    // degraded state, not a crash.
     float zero_mm = config->agr_cal_zero_mm;
     float zero_mm_c = isfinite(zero_mm)
         ? (zero_mm > -500.0f ? (zero_mm < 500.0f ? zero_mm : 500.0f) : -500.0f)
@@ -134,10 +124,6 @@ void agr_configure(AGR *agr, const RefloatConfig *config, float frequency) {
         : 0.0f;
     agr->cal.sum_ref_m = sum_ref_mm_c * 0.001f;
 
-    // gain lands at 0 above whenever uncalibrated; pin sum_ref to 0 alongside it
-    // so a sum_ref configured independently of gain can't leave the pair gate
-    // reading a plausible flat-floor sum against a gain-less estimate — the two
-    // land together or the comment above is wrong.
     if (agr->cal.gain_deg_per_m <= 0.0f) {
         agr->cal.sum_ref_m = 0.0f;
     }
@@ -226,9 +212,6 @@ static float drain_ring(AGR *agr, bool nose, float pitch_lagged_rad) {
     volatile uint8_t *head = nose ? &agr->rx_nose_head : &agr->rx_tail_head;
     uint8_t *rd = nose ? &agr->rx_nose_rd : &agr->rx_tail_rd;
     uint8_t *last_counter = nose ? &agr->last_counter_nose : &agr->last_counter_tail;
-    // beam-above-ground is relative to gravity, not the static CAD mount angle:
-    // the board's own pitch tilts each beam's true depression by the same angle
-    // it tilts the deck, nose and tail in opposite directions.
     float theta = nose ? agr->cal.theta_nose_rad - pitch_lagged_rad
                        : agr->cal.theta_tail_rad + pitch_lagged_rad;
 
@@ -285,14 +268,10 @@ static void cal_feed_tick(AGR *agr, float dt) {
 void agr_update(AGR *agr, const MotorData *motor, const IMU *imu, const Time *time, float dt) {
     agr_pitch_ring_push(&agr->pitch_ring, imu->pitch * AGR_DEG2RAD);
 
-    // read once, before draining: the same lagged pitch adjusts each side's
-    // beam-above-ground check below AND feeds gamma further down.
     float pitch_lagged_rad = agr_pitch_ring_at(&agr->pitch_ring, agr->lag_ticks);
 
     float r_nose = drain_ring(agr, true, pitch_lagged_rad);
     float r_tail = drain_ring(agr, false, pitch_lagged_rad);
-    // signed: a frame stamped newer than the latched tick (rx race with this read)
-    // must read as fresh, not wrap into an enormous unsigned age.
     bool link_nose = (int32_t) (time->now - agr->last_rx_nose_tick) < (int32_t) agr->timeout_ticks;
     bool link_tail = (int32_t) (time->now - agr->last_rx_tail_tick) < (int32_t) agr->timeout_ticks;
 
@@ -305,10 +284,6 @@ void agr_update(AGR *agr, const MotorData *motor, const IMU *imu, const Time *ti
 
     agr->q_deg = agr_chord_q_deg(&agr->cal, agr->r_nose_m, agr->r_tail_m);
     agr->sum_resid_m = agr_chord_sum_resid_m(&agr->cal, agr->r_nose_m, agr->r_tail_m);
-    // clearance/tracking fall back to q̂=0 (deck-parallel) whenever the pair isn't
-    // both present yet — q̂ itself is honestly NaN in that window (telemetry
-    // above), but a side that does have a range still wants a finite, if
-    // approximate, read rather than poisoning everything downstream with NaN.
     float geom_q_deg = isnan(agr->q_deg) ? 0.0f : agr->q_deg;
     agr->c_nose_m = agr_clearance_m(agr->r_nose_m, agr->cal.theta_nose_rad, geom_q_deg, true);
     agr->c_tail_m = agr_clearance_m(agr->r_tail_m, agr->cal.theta_tail_rad, geom_q_deg, false);
@@ -316,10 +291,6 @@ void agr_update(AGR *agr, const MotorData *motor, const IMU *imu, const Time *ti
     float ds_m = odometry_delta_m(agr, motor);
     agr_ptrust_update(&agr->trust, link_nose, link_tail, agr->sum_resid_m, ds_m);
 
-    // a side "has" clearance only while it holds a finite range, its link is up,
-    // AND its own valid gate is up — a blind-but-linked beam holds its last sane
-    // range forever, and that frozen range must not keep reading as an active
-    // reason to enforce the ratchet.
     bool have_nose = isfinite(agr->r_nose_m) && link_nose && agr->trust.valid_nose_ok;
     bool have_tail = isfinite(agr->r_tail_m) && link_tail && agr->trust.valid_tail_ok;
 
@@ -353,10 +324,6 @@ void agr_update(AGR *agr, const MotorData *motor, const IMU *imu, const Time *ti
                             (agr->trust.valid_nose_ok ? 4 : 0) |
                             (agr->trust.valid_tail_ok ? 8 : 0) | (agr->trust.pair_ok ? 16 : 0));
 
-    // gate on a freshly-drained sane pair this tick, not the held values — the
-    // main loop runs ~5x the ~100 Hz frame rate, and feeding the held pair every
-    // tick both inflates n against AGR_CAL_MIN_N and pairs moving pitch with a
-    // frozen range for 4 of every 5 ticks.
     if (agr->cal_running && !isnan(r_nose) && !isnan(r_tail)) {
         cal_feed_tick(agr, dt);
     }

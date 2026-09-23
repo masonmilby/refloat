@@ -83,8 +83,6 @@ AgrCalFit agr_cal_solve(const AgrCalState *s) {
     f.r2 = best_r2;
     f.lag_ms = (float) best * AGR_CAL_LAG_STEP_MS;
     f.sum_ref_m = s->sum_n > 0 ? s->sum_acc / (float) s->sum_n : 0.0f;
-    // a non-positive slope would invert or null the gain it produces — refuse
-    // acceptance rather than land a wrong-signed or infinite gain.
     if (best_slope <= 0.0f) {
         return f;
     }

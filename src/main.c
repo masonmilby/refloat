@@ -2729,8 +2729,6 @@ static bool can_sid_callback(uint32_t id, uint8_t *data, uint8_t len) {
     return false;
 }
 
-// Hand-rolled: newlib's optimized strcmp costs ~700 B of flash and these
-// commands only match short literal keywords.
 static bool str_eq(const char *a, const char *b) {
     while (*a && *a == *b) {
         a++;

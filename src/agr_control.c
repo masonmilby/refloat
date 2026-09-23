@@ -49,13 +49,6 @@ static float ratchet_saturate(float v, float angle_limit_up_deg, float angle_lim
                                      : -angle_limit_down_deg;
 }
 
-// tail end: increasing the setpoint moves toward it. Above clear_min_tail_m
-// (or the end is disabled, or the side has no usable data) this end imposes
-// nothing — the static angle limit is the only ceiling. At clear_min_tail_m
-// the ceiling holds at last tick's output (no further increase). Strictly
-// below it, the ceiling forces a one-slew-step decrease — a guaranteed
-// minimum retreat that a tracking command already retreating faster is still
-// free to beat.
 static float tail_ceiling_deg(
     float c_tail_m, bool have_tail, float sp_prev, float slew_step_deg, const AgrTuning *t
 ) {
@@ -66,9 +59,6 @@ static float tail_ceiling_deg(
     return ratchet_saturate(bound, t->angle_limit_up_deg, t->angle_limit_down_deg);
 }
 
-// nose end: decreasing the setpoint moves toward it. Mirrors tail_ceiling_deg
-// with the sense reversed — this bound is a lower bound, and a forced retreat
-// increases the setpoint instead of decreasing it.
 static float nose_lower_deg(
     float c_nose_m, bool have_nose, float sp_prev, float slew_step_deg, const AgrTuning *t
 ) {
@@ -92,9 +82,6 @@ float agr_ratchet_apply(
     float hi = tail_ceiling_deg(c_tail_m, have_tail, sp_prev, slew_step_deg, t);
     float lo = nose_lower_deg(c_nose_m, have_nose, sp_prev, slew_step_deg, t);
     if (lo > hi) {
-        // both ends want to move away from themselves and the directions
-        // oppose (or one end's forced retreat crosses the other's hold) —
-        // neither can be satisfied without violating the other; hold.
         return sp_prev;
     }
     return sp_cmd > lo ? (sp_cmd < hi ? sp_cmd : hi) : lo;
@@ -143,9 +130,6 @@ void agr_ptrust_update(
     } else {
         t->pair_dev_m -= 2.0f * ds_m;
     }
-    // bounded both ways: 0 is its lower bound (already trusted, no debt to
-    // repay), 2×trip caps it — an arbitrarily long deviation must not need
-    // proportionally more clean distance than the trip itself to re-arm.
     if (t->pair_dev_m < 0.0f) {
         t->pair_dev_m = 0.0f;
     } else if (t->pair_dev_m > 2.0f * AGR_PAIR_TRIP_M) {
