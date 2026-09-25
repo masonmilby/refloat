@@ -2576,7 +2576,7 @@ p, li { white-space: pre-wrap; }
             <longName>AGR Max Slew Rate</longName>
             <type>1</type>
             <transmittable>1</transmittable>
-            <description>Setpoint slew cap (deg/s), the safety armor against a step change.</description>
+            <description>Setpoint slew cap (deg/s): how fast the rider is asked to follow, and the ratchet's retreat rate.</description>
             <cDefine>CFG_DFLT_AGR_SLEW_MAX_DEG_S</cDefine>
             <editorDecimalsDouble>0</editorDecimalsDouble>
             <editorScale>1</editorScale>
@@ -2585,7 +2585,7 @@ p, li { white-space: pre-wrap; }
             <minDouble>1</minDouble>
             <showDisplay>0</showDisplay>
             <stepDouble>1</stepDouble>
-            <valDouble>10</valDouble>
+            <valDouble>24</valDouble>
             <vTxDoubleScale>100</vTxDoubleScale>
             <suffix> °/s</suffix>
             <vTx>7</vTx>
