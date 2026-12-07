@@ -129,8 +129,8 @@ void agr_configure(AGR *agr, const RefloatConfig *config, float frequency) {
     agr->cal.sum_ref_m = sum_ref_mm_c * 0.001f;
 
     // An uncalibrated board never tracks: with zero gain q is zero and the grade is raw deck
-    // pitch. The calibration bit holds trust off, and a zero sum_ref beside it keeps the pair
-    // gate refusing too.
+    // pitch. The calibration bit holds trust off; a zero sum_ref beside it also keeps the pair
+    // gate refusing, but only while the two ranges sum past its band.
     if (agr->cal.gain_deg_per_m <= 0.0f) {
         agr->cal.sum_ref_m = 0.0f;
     }
