@@ -19,10 +19,12 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+// The node's wire sentinel, retyped from esp_tof's lib/pipeline PIPE_NO_RETURN.
 #define AGR_NO_RETURN 0xFFFF
 #define AGR_BLIND_ZONE_M 0.10f
 #define AGR_DEG2RAD 0.017453293f
 #define AGR_RAD2DEG 57.29578f
+// Below 2 degrees against gravity a beam cannot be measuring near-field ground.
 #define AGR_MIN_DEPRESSION_RAD (2.0f * AGR_DEG2RAD)
 
 typedef struct {

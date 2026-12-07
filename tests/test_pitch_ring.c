@@ -1,6 +1,5 @@
-// forks/refloat/tests/test_geometry.c
 #include "agr_cal_core.h"
-#include "agr_geometry.h"
+#include "agr_pitch_ring.h"
 #include "t.h"
 
 int main(void) {

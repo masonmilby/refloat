@@ -31,6 +31,8 @@ typedef struct {
 #define AGR_VALID_WINDOW 64
 #define AGR_VALID_ON 0.50f
 #define AGR_VALID_OFF 0.30f
+// Sized so the design envelope of real curvature, a 20 % grade change either way across the
+// chord's baseline, stays inside it.
 #define AGR_PAIR_BAND_M 0.50f
 #define AGR_PAIR_TRIP_M 1.00f
 #define AGR_PAIR_REARM_M 0.25f

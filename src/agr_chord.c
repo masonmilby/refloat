@@ -32,6 +32,8 @@ float agr_clearance_m(float range_m, float theta_rad, float q_deg, bool nose) {
     return range_m * sinf(a);
 }
 
+// Rejects geometric impossibility, not poor quality: quality is trust's job downstream, and a
+// quality threshold here would sit where a physics check belongs.
 bool agr_sample_sane(uint16_t range_mm, float depression_rad, float ceiling_m) {
     if (range_mm == AGR_NO_RETURN) {
         return false;

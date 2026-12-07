@@ -19,10 +19,16 @@
 
 #include <math.h>
 
+// ------------------------------------------------------------------
+// Spatial filter and deadzone
+// ------------------------------------------------------------------
+
 void agr_sfilt_init(AgrSpatialFilter *f) {
     f->y_deg = 0.0f;
 }
 
+// Advanced by distance, not time, so it is the feel filter at any speed: short texture
+// averages away and long grade tracks.
 float agr_sfilt_update(
     AgrSpatialFilter *f, float gamma_deg, float ds_m, float trust01, float filter_m
 ) {
@@ -43,6 +49,10 @@ float agr_deadzone_deg(float x_deg, float dz_deg) {
     }
     return x_deg > 0.0f ? mag : -mag;
 }
+
+// ------------------------------------------------------------------
+// The clearance ratchet
+// ------------------------------------------------------------------
 
 static float ratchet_saturate(float v, float angle_limit_up_deg, float angle_limit_down_deg) {
     return v > -angle_limit_down_deg ? (v < angle_limit_up_deg ? v : angle_limit_up_deg)
@@ -81,11 +91,18 @@ float agr_ratchet_apply(
 ) {
     float hi = tail_ceiling_deg(c_tail_m, have_tail, sp_prev, slew_step_deg, t);
     float lo = nose_lower_deg(c_nose_m, have_nose, sp_prev, slew_step_deg, t);
+    // Unsatisfiable ends (both below their minimums in a rut, or one holding while the other
+    // demands retreat toward it) resolve to hold, always lawful because the previous output
+    // already satisfied both.
     if (lo > hi) {
         return sp_prev;
     }
     return sp_cmd > lo ? (sp_cmd < hi ? sp_cmd : hi) : lo;
 }
+
+// ------------------------------------------------------------------
+// Trust
+// ------------------------------------------------------------------
 
 static float window_frac(uint64_t bits, uint8_t n) {
     if (n == 0) {
@@ -96,6 +113,8 @@ static float window_frac(uint64_t bits, uint8_t n) {
 
 void agr_ptrust_init(AgrPairTrust *t) {
     *t = (AgrPairTrust){0};
+    // Trust is earned: every engage starts at the trip distance, so tracking needs about
+    // 0.4 m of clean, agreeing travel and a heel over a lens at step-on is never trusted.
     t->pair_dev_m = AGR_PAIR_TRIP_M;
 }
 
@@ -127,6 +146,8 @@ void agr_ptrust_update(
     valid_gate(&t->valid_tail_ok, t->valid_tail_bits, t->bits_tail_n);
 
     float dev = sum_resid_m > 0.0f ? sum_resid_m : -sum_resid_m;
+    // Curvature and glint are the same signal here, which is why this gate runs over
+    // distance while the sanity gate is instantaneous.
     if (dev > AGR_PAIR_BAND_M) {
         t->pair_dev_m += ds_m;
     } else {
@@ -135,6 +156,7 @@ void agr_ptrust_update(
     if (t->pair_dev_m < 0.0f) {
         t->pair_dev_m = 0.0f;
     } else if (t->pair_dev_m > 2.0f * AGR_PAIR_TRIP_M) {
+        // Capped so a long occlusion never demands more clean travel to re-arm than the trip.
         t->pair_dev_m = 2.0f * AGR_PAIR_TRIP_M;
     }
     if (t->pair_ok) {

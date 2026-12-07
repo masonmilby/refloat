@@ -20,7 +20,7 @@
 #include "agr_cal_core.h"
 #include "agr_chord.h"
 #include "agr_control.h"
-#include "agr_geometry.h"
+#include "agr_pitch_ring.h"
 #include "conf/datatypes.h"
 #include "imu.h"
 #include "motor_data.h"
@@ -30,6 +30,8 @@
 #include <stdint.h>
 
 #define AGR_FRAME_DLC 4
+// Four deep against the 500 Hz main loop: 250 Hz is a sample every two ticks and 1 kHz two
+// a tick, and drain_ring empties the ring every tick, so consumption is lossless at either.
 #define AGR_RX_RING 4
 #define AGR_STALE_MS 50.0f
 
@@ -40,6 +42,9 @@ typedef struct {
 } AgrRawSample;
 
 typedef struct {
+    // One writer, one reader: agr_handle_can_frame appends from the CAN callback, drain_ring
+    // reads through its own cursor. A torn read costs one sample the stream replaces within
+    // milliseconds, so the ring takes no lock and the callback never blocks.
     volatile AgrRawSample rx_nose[AGR_RX_RING], rx_tail[AGR_RX_RING];
     volatile uint8_t rx_nose_head, rx_tail_head;
     uint8_t rx_nose_rd, rx_tail_rd;

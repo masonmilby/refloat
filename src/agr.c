@@ -78,6 +78,8 @@ void agr_reset(AGR *agr) {
 }
 
 void agr_configure(AGR *agr, const RefloatConfig *config, float frequency) {
+    // Config written from the firmware side (agr_cal apply, EEPROM) bypasses the package
+    // XML's range validation, so every value is clamped here.
     float strength = config->agr_strength;
     agr->tuning.strength = strength > 0.0f ? (strength < 2.0f ? strength : 2.0f) : 0.0f;
 
@@ -108,6 +110,8 @@ void agr_configure(AGR *agr, const RefloatConfig *config, float frequency) {
         clear_min_tail_cm > 0.0f ? (clear_min_tail_cm < 30.0f ? clear_min_tail_cm : 30.0f) : 0.0f;
     agr->tuning.clear_min_tail_m = clear_min_tail_cm * 0.01f;
 
+    // The calibration outputs and mount angles test isfinite so NaN lands inert (on zero, or
+    // on the CAD mount), never on a clamp bound, which is itself an active, wrong value.
     float zero_mm = config->agr_cal_zero_mm;
     float zero_mm_c = isfinite(zero_mm)
         ? (zero_mm > -500.0f ? (zero_mm < 500.0f ? zero_mm : 500.0f) : -500.0f)
@@ -128,6 +132,10 @@ void agr_configure(AGR *agr, const RefloatConfig *config, float frequency) {
         agr->cal.sum_ref_m = 0.0f;
     }
 
+    // 20 degrees is the CAD mount: it clears a 25 % descent at the nose-down limit with a
+    // tenfold return margin on dark ground and re-acquires from a full fade there, while the
+    // ratchet's clearance floor stays readable above the blind zone. Against 13 degrees it
+    // costs 37 ms of lead at 15 mph.
     float angle_nose = config->agr_mount_angle_nose_deg;
     float angle_nose_c = isfinite(angle_nose)
         ? (angle_nose > 5.0f ? (angle_nose < 45.0f ? angle_nose : 45.0f) : 5.0f)
@@ -157,6 +165,8 @@ void agr_configure(AGR *agr, const RefloatConfig *config, float frequency) {
 // CAN ingestion
 // ------------------------------------------------------------------
 
+// The byte layout retypes esp_tof's canproto_pack_range; the CAN wire is the two halves' only
+// coupling, so a change to it is a flag day for node and board together.
 bool agr_handle_can_frame(AGR *agr, uint16_t sid_offset, const uint8_t *data, uint8_t len) {
     if (len < AGR_FRAME_DLC) {
         return false;
@@ -164,6 +174,8 @@ bool agr_handle_can_frame(AGR *agr, uint16_t sid_offset, const uint8_t *data, ui
     int32_t ind = 0;
     AgrRawSample s;
     s.range_mm = buffer_get_uint16(data, &ind);
+    // Byte 2, strength, is never read: dark and wet surfaces drop it globally, and a weak but
+    // real return only carries more noise, which the filter absorbs.
     s.counter = data[ind + 1];
     s.rx_tick = vesc_system_time_ticks();
 
@@ -184,6 +196,7 @@ bool agr_handle_can_frame(AGR *agr, uint16_t sid_offset, const uint8_t *data, ui
     return false;
 }
 
+// The byte layout retypes esp_tof's canproto_pack_health.
 void agr_handle_health_frame(AGR *agr, bool nose, const uint8_t *data, uint8_t len) {
     if (len < 7) {
         return;
@@ -244,6 +257,7 @@ static float odometry_delta_m(AGR *agr, const MotorData *motor) {
     }
     agr->last_distance = motor->distance;
     agr->have_distance = true;
+    // A delta over a metre in one tick is a tachometer glitch.
     if (!isfinite(dd) || fabsf(dd) > 1.0f) {
         dd = 0.0f;
     }
@@ -266,15 +280,22 @@ static void cal_feed_tick(AGR *agr, float dt) {
 }
 
 void agr_update(AGR *agr, const MotorData *motor, const IMU *imu, const Time *time, float dt) {
+    // Gravity-referenced imu.pitch, never balance_pitch: commanded tilt (nose angle, remote,
+    // AGR's own setpoint) enters pitch and q with opposite signs and cancels in the grade, so
+    // no loop closes through the balance controller.
     agr_pitch_ring_push(&agr->pitch_ring, imu->pitch * AGR_DEG2RAD);
 
     float pitch_lagged_rad = agr_pitch_ring_at(&agr->pitch_ring, agr->lag_ticks);
 
     float r_nose = drain_ring(agr, true, pitch_lagged_rad);
     float r_tail = drain_ring(agr, false, pitch_lagged_rad);
+    // Signed: a frame stamped after the tick this loop latched (the CAN callback racing this
+    // read) must read as fresh, not wrap into billions of ticks.
     bool link_nose = (int32_t) (time->now - agr->last_rx_nose_tick) < (int32_t) agr->timeout_ticks;
     bool link_tail = (int32_t) (time->now - agr->last_rx_tail_tick) < (int32_t) agr->timeout_ticks;
 
+    // A no-return leaves the held range untouched: absent data routes to trust through the
+    // valid bits, never to terrain.
     if (!isnan(r_nose)) {
         agr->r_nose_m = r_nose;
     }
@@ -284,25 +305,44 @@ void agr_update(AGR *agr, const MotorData *motor, const IMU *imu, const Time *ti
 
     agr->q_deg = agr_chord_q_deg(&agr->cal, agr->r_nose_m, agr->r_tail_m);
     agr->sum_resid_m = agr_chord_sum_resid_m(&agr->cal, agr->r_nose_m, agr->r_tail_m);
+    // Until both sides have a range, geometry takes a deck-parallel q of zero, so each side's
+    // clearance goes finite as soon as that side alone has one.
     float geom_q_deg = isnan(agr->q_deg) ? 0.0f : agr->q_deg;
     agr->c_nose_m = agr_clearance_m(agr->r_nose_m, agr->cal.theta_nose_rad, geom_q_deg, true);
     agr->c_tail_m = agr_clearance_m(agr->r_tail_m, agr->cal.theta_tail_rad, geom_q_deg, false);
 
     float ds_m = odometry_delta_m(agr, motor);
+    // With zero gain q is zero and the grade is raw deck pitch, so the calibration bit alone
+    // must hold tracking off: the pair gate would refuse only after its trip distance.
     agr_ptrust_update(
         &agr->trust, link_nose, link_tail, agr->cal.gain_deg_per_m > 0.0f, agr->sum_resid_m, ds_m
     );
 
+    // A side that loses its link or its validity releases its ratchet end: a blind-but-linked
+    // beam holds its last sane range forever, and that frozen range must not keep reading as
+    // a reason to retreat.
     bool have_nose = isfinite(agr->r_nose_m) && link_nose && agr->trust.valid_nose_ok;
     bool have_tail = isfinite(agr->r_tail_m) && link_tail && agr->trust.valid_tail_ok;
+    // A side the ratchet ignores publishes no clearance: its held range is not seeing ground.
+    if (!have_nose) {
+        agr->c_nose_m = NAN;
+    }
+    if (!have_tail) {
+        agr->c_tail_m = NAN;
+    }
 
     float pitch_deg = pitch_lagged_rad * AGR_RAD2DEG;
     float gamma_deg = pitch_deg - geom_q_deg;
+    // Untrusted, the filter fades toward zero over filter_m of travel, so a stopped board
+    // holds. There is deliberately no fault latch and no rider alert: ATR at nonzero strength
+    // is the fallback.
     agr->gamma_f_deg = agr_sfilt_update(
         &agr->sfilt, gamma_deg, ds_m, agr->trust.trusted ? 1.0f : 0.0f, agr->tuning.filter_m
     );
 
     float raw = agr->tuning.strength * agr_deadzone_deg(agr->gamma_f_deg, agr->tuning.deadzone_deg);
+    // Two static ceilings fixed to the board, never swapped with travel direction: nose-down
+    // is the risky direction and ships tighter.
     raw = raw > -agr->tuning.angle_limit_down_deg
         ? (raw < agr->tuning.angle_limit_up_deg ? raw : agr->tuning.angle_limit_up_deg)
         : -agr->tuning.angle_limit_down_deg;
@@ -322,11 +362,15 @@ void agr_update(AGR *agr, const MotorData *motor, const IMU *imu, const Time *ti
         slew_step_deg
     );
 
+    // Every trust drop names its bit: a new cause gets a new bit, never a reused one.
     agr->gates_f =
         (float) ((agr->trust.link_nose_ok ? 1 : 0) | (agr->trust.link_tail_ok ? 2 : 0) |
                  (agr->trust.valid_nose_ok ? 4 : 0) | (agr->trust.valid_tail_ok ? 8 : 0) |
                  (agr->trust.pair_ok ? 16 : 0) | (agr->trust.cal_ok ? 32 : 0));
 
+    // Only ticks that drained a fresh sane pair: the loop runs several ticks per sensor frame,
+    // and feeding the held pair would inflate the count and pair moving pitch with a frozen
+    // range.
     if (agr->cal_running && !isnan(r_nose) && !isnan(r_tail)) {
         cal_feed_tick(agr, dt);
     }

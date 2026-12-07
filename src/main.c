@@ -2713,6 +2713,7 @@ static void stop(void *arg) {
     VESC_IF->free(d);
 }
 
+// The offsets retype esp_tof's CANPROTO_OFF_* (lib/canproto).
 static bool can_sid_callback(uint32_t id, uint8_t *data, uint8_t len) {
     Data *d = (Data *) ARG;
     if (id == d->float_conf.agr_can_id || id == (uint32_t) (d->float_conf.agr_can_id + 1)) {
@@ -2745,6 +2746,8 @@ static void terminal_agr_cal(int argc, const char **argv) {
         return;
     }
     if (str_eq(argv[1], "start")) {
+        // The movement guard sits at start and apply only, never during the rock: a
+        // ground-locked pivot reads erpm equal to pitch rate while the board never moves.
         if (d->motor.abs_erpm > 100) {
             VESC_IF->printf("agr_cal start: refused -- board is moving\n");
             return;

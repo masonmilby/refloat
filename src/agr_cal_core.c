@@ -83,6 +83,8 @@ AgrCalFit agr_cal_solve(const AgrCalState *s) {
     f.r2 = best_r2;
     f.lag_ms = (float) best * AGR_CAL_LAG_STEP_MS;
     f.sum_ref_m = s->sum_n > 0 ? s->sum_acc / (float) s->sum_n : 0.0f;
+    // A non-positive slope means nose and tail are swapped or a wiring sense is inverted;
+    // R² and span alone cannot tell that from a real fit.
     if (best_slope <= 0.0f) {
         return f;
     }

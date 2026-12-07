@@ -15,7 +15,7 @@
 // You should have received a copy of the GNU General Public License along with
 // this program. If not, see <http://www.gnu.org/licenses/>.
 
-#include "agr_geometry.h"
+#include "agr_pitch_ring.h"
 
 void agr_pitch_ring_init(AgrPitchRing *r) {
     for (int i = 0; i < AGR_PITCH_RING; i++) {
