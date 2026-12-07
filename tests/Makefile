@@ -1,4 +1,3 @@
-# forks/refloat/tests/Makefile — host-gcc harness for the pure AGR cores
 CC ?= gcc
 CFLAGS := -Wall -Wextra -Werror -std=c11 -D_GNU_SOURCE -g -include stddef.h -I./host_compat -I../src
 CORE_SRC :=

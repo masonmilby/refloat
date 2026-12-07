@@ -1,4 +1,3 @@
-// forks/refloat/tests/test_cal.c
 #include "agr_cal_core.h"
 #include "t.h"
 
@@ -58,9 +57,7 @@ int main(void) {
     CHECK(!fs.accepted);
     CHECK(fs.span_deg < 6.0f && fs.r2 >= 0.98f);  // pins the refusal on the span gate specifically
 
-    // refusal: an inverted diff/pitch correlation (nose/tail swapped, or a
-    // sign-flipped wiring sense) must refuse even with clean noise and full
-    // span — r² and span alone can't tell a real fit from an inverted one.
+    // refusal: an inverted diff/pitch correlation, with clean noise and full span
     AgrCalState inv;
     agr_cal_init(&inv);
     rock(&inv, 10, 0.005f, &seed, 5.0f, -1.0f);
@@ -68,13 +65,12 @@ int main(void) {
     CHECK(!fi.accepted);
     CHECK(fi.r2 >= 0.98f && fi.span_deg >= 6.0f);  // pins the refusal on the slope-sign check
 
-    // never-fed state: the sentinel pitch_min/max (1e9/-1e9) must not surface as
-    // a raw span of -2e9 — agr_cal status prints span_deg straight from this fit.
+    // never-fed state reports a span of 0: agr_cal status prints span_deg from this fit
     AgrCalState empty;
     agr_cal_init(&empty);
     AgrCalFit fe = agr_cal_solve(&empty);
     CHECK(fe.span_deg == 0.0f);
     CHECK(!fe.accepted);
 
-    return t_done("test_cal");
+    T_REPORT();
 }

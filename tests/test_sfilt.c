@@ -1,4 +1,3 @@
-// forks/refloat/tests/test_sfilt.c
 #include "t.h"
 #include "agr_control.h"
 
@@ -32,5 +31,5 @@ int main(void) {
     CHECK(agr_deadzone_deg(-0.4f, 0.5f) == 0.0f);
     CHECK(fabsf(agr_deadzone_deg(0.6f, 0.5f) - 0.1f) < 1e-6f);
     CHECK(fabsf(agr_deadzone_deg(-0.6f, 0.5f) + 0.1f) < 1e-6f);
-    return t_done("test_sfilt");
+    T_REPORT();
 }

@@ -1,4 +1,3 @@
-// forks/refloat/tests/test_chord.c
 #include "agr_chord.h"
 #include "t.h"
 
@@ -41,5 +40,5 @@ int main(void) {
     CHECK(!agr_sample_sane(600, 0.02f, 3.0f));  // beam nearly at horizon
     CHECK(agr_sample_sane(600, 0.3f, 3.0f));  // plausible ground
     CHECK(!agr_sample_sane(600, 0.3f, NAN));  // NaN ceiling: must reject
-    return t_done("test_chord");
+    T_REPORT();
 }

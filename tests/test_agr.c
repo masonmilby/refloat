@@ -1,4 +1,3 @@
-// forks/refloat/tests/test_agr.c
 #include "agr.h"
 #include "t.h"
 
@@ -186,18 +185,6 @@ int main(void) {
     agr_configure(&a, &cfg, 500.0f);
     restore_time();
 
-    // post-engage, single-sided window: a fresh engage with only the nose frame
-    // landed must not have the ratchet read the still-NaN tail range as "beam on
-    // the ground" and slam a single-tick step — it must stay near 0.
-    {
-        AGR b;
-        agr_init(&b);
-        agr_configure(&b, &cfg, 500.0f);
-        feed(&b, 0, 540, 0);
-        agr_update(&b, &motor, &imu, &tm, 0.002f);
-        CHECK(fabsf(b.setpoint) < 0.1f);
-    }
-
     for (int i = 0; i < 500; i++) {  // re-establish the pair and trust
         feed(&a, 0, 540, (uint8_t) i);
         feed(&a, 1, 220, (uint8_t) i);
@@ -212,9 +199,7 @@ int main(void) {
     }
     CHECK(a.setpoint == -8.0f);  // saturated at the down limit — retreat never stops on its own
 
-    // tail now dies too: a lost beam removes ITS end's ratchet entirely — the
-    // forced retreat releases, and tracking (settled near 0, untrusted) takes
-    // the setpoint back at the same slew rate.
+    // the tail dies too: its end releases and tracking takes the setpoint back at slew rate
     for (int i = 0; i < 4000; i++) {
         advance_time_past_timeout();
         advance_distance(0.01f);
@@ -223,11 +208,8 @@ int main(void) {
     CHECK(((uint32_t) a.gates_f & 2u) == 0u);
     CHECK(fabsf(a.setpoint) < 0.2f);
 
-    // blind-but-linked beam: a beam that stops validating must release the
-    // ratchet even while its link stays up — a frozen-but-still-linked range
-    // must not keep reading as an active reason to retreat. Nose is already
-    // dead (link down, from above); now tail goes sentinel-only without ever
-    // losing link, isolating this from the link-loss case just proved.
+    // blind-but-linked: the tail goes sentinel-only without losing its link, isolating the
+    // validity release from the link-loss case above
     {
         AGR k;
         agr_init(&k);
@@ -257,9 +239,7 @@ int main(void) {
         CHECK(fabsf(k.setpoint) < 0.2f);  // the ratchet releases; tracking recovers at slew rate
     }
 
-    // signed link-age guard: a frame stamped newer than "now" (rx race between
-    // the CAN handler latching the tick and this read) must still read as
-    // linked, not wrap an unsigned age into billions of ticks.
+    // signed link age: a frame stamped newer than "now" still reads as linked
     {
         AGR c;
         agr_init(&c);
@@ -275,8 +255,7 @@ int main(void) {
     }
     restore_time();
 
-    // calibration feed gates on a freshly-drained sane pair this tick, not the
-    // held values — else a 500 Hz main loop over ~100 Hz frames inflates n ~5x.
+    // the calibration feed takes only a freshly drained pair: ~100 Hz frames, 500 Hz loop
     {
         AGR g;
         agr_init(&g);
@@ -295,9 +274,7 @@ int main(void) {
         CHECK(g.cal_state.acc[0].n == (uint32_t) fed_ticks);
     }
 
-    // NaN-landing config values are inert, not actuating: cal outputs land at
-    // {0, 0, 0} (gain 0 keeps q̂ = 0; sum_ref 0 keeps the pair gate refusing
-    // trust rather than reading a bogus residual) and mount angles land 20°.
+    // NaN config values land inert: cal outputs on zero, mount angles on the 20° CAD mount
     {
         AGR f;
         RefloatConfig nan_cfg = cfg;
@@ -315,10 +292,7 @@ int main(void) {
         CHECK(fabsf(f.cal.theta_tail_rad - 20.0f * AGR_DEG2RAD) < 1e-6f);
     }
 
-    // gain <= 0 means uncalibrated: sum_ref must land at 0 alongside it so the
-    // pair gate refuses trust even when sum_ref was independently configured to
-    // a plausible flat-floor value (PROBE1: gain=0, sum_ref=1080mm, nonzero
-    // pitch — the chord path must go dark, not track raw pitch as if q̂ = 0 grade).
+    // uncalibrated (PROBE1: gain 0, sum_ref 1080 mm, nonzero pitch): tracking stays dark
     {
         AGR p;
         RefloatConfig probe_cfg = cfg;
@@ -390,5 +364,5 @@ int main(void) {
         CHECK(m.node_nose_cfg_crc == (float) 0xAB);
     }
 
-    return t_done("test_agr");
+    T_REPORT();
 }

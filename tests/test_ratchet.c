@@ -1,4 +1,3 @@
-// forks/refloat/tests/test_ratchet.c
 #include "agr_control.h"
 
 // blank line pins t.h after agr_control.h: clang-format's main-header
@@ -90,5 +89,5 @@ int main(void) {
     sp = agr_ratchet_apply(-5.0f, -2.0f, 0.02f, 0.20f, false, true, &t, step);
     CHECK(sp == -5.0f);
 
-    return t_done("test_ratchet");
+    T_REPORT();
 }

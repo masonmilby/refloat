@@ -1,4 +1,3 @@
-// forks/refloat/tests/test_trust.c
 #include "t.h"
 #include "agr_control.h"
 
@@ -6,8 +5,7 @@ int main(void) {
     AgrPairTrust t;
     agr_ptrust_init(&t);
 
-    // fill both windows valid; links up; flat sum — still not trusted: the pair
-    // gate starts tripped and trust is earned over clean travel
+    // both windows valid, links up, flat sum: still untrusted until clean travel earns it
     for (int i = 0; i < 64; i++) {
         agr_ptrust_sample(&t, true, true);
         agr_ptrust_sample(&t, false, true);
@@ -69,10 +67,7 @@ int main(void) {
     agr_ptrust_update(&t, true, false, true, 0.0f, 0.01f);
     CHECK(!t.link_tail_ok && !t.trusted);
 
-    // drawdown must not scale with how long the deviation ran: 200 m of
-    // sustained deviation caps pair_dev_m at 2x the trip distance, not a debt
-    // proportional to the excursion — otherwise a since-cleared occlusion
-    // demands an ever-longer clean stretch to re-arm.
+    // the deviation debt caps at twice the trip, however long the excursion ran
     AgrPairTrust u;
     agr_ptrust_init(&u);
     for (int i = 0; i < 60; i++) {  // earn trust first so the cap is what's measured
@@ -88,5 +83,5 @@ int main(void) {
     }
     CHECK(u.pair_ok);
 
-    return t_done("test_trust");
+    T_REPORT();
 }
