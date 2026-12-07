@@ -13,7 +13,7 @@ TESTS := $(patsubst %.c,%,$(wildcard test_*.c))
 
 all: $(TESTS)
 
-%: %.c $(CORE_SRC)
+%: %.c $(CORE_SRC) $(wildcard ../src/*.h ../src/conf/*.h host_compat/*.h) t.h
 	$(CC) $(CFLAGS) -o $@ $< $(CORE_SRC) -lm
 
 run: all
