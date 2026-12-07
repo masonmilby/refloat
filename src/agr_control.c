@@ -79,6 +79,9 @@ static float nose_lower_deg(
     return ratchet_saturate(bound, t->angle_limit_up_deg, t->angle_limit_down_deg);
 }
 
+// A rate-domain rule per end, needing no metres-to-degrees conversion: the ceiling is found by
+// feedback, not computed. Noise at the threshold toggles advance and hold rather than moving a
+// bound in degrees, so chatter is a slew-step sawtooth, never a yank.
 float agr_ratchet_apply(
     float sp_cmd,
     float sp_prev,
@@ -114,7 +117,8 @@ static float window_frac(uint64_t bits, uint8_t n) {
 void agr_ptrust_init(AgrPairTrust *t) {
     *t = (AgrPairTrust){0};
     // Trust is earned: every engage starts at the trip distance, so tracking needs about
-    // 0.4 m of clean, agreeing travel and a heel over a lens at step-on is never trusted.
+    // 0.4 m of clean, agreeing travel, and a heel over a lens at step-on is never trusted for
+    // its first metre.
     t->pair_dev_m = AGR_PAIR_TRIP_M;
 }
 

@@ -33,6 +33,7 @@
 // Four deep against the 500 Hz main loop: 250 Hz is a sample every two ticks and 1 kHz two
 // a tick, and drain_ring empties the ring every tick, so consumption is lossless at either.
 #define AGR_RX_RING 4
+// A constant, not a config param: a property of the pipeline that nobody tunes.
 #define AGR_STALE_MS 50.0f
 
 typedef struct {

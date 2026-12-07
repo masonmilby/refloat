@@ -38,6 +38,8 @@ float agr_pitch_ring_at(const AgrPitchRing *r, float lag_ticks) {
         return 0.0f;
     }
     float max_lag = (float) (r->count - 1);
+    // History only: the lag clamps into the ring and a negative age floors at the newest
+    // sample. Never predictive extrapolation.
     float lag = lag_ticks < 0.0f ? 0.0f : (lag_ticks > max_lag ? max_lag : lag_ticks);
     int i0 = (int) lag;
     float frac = lag - (float) i0;

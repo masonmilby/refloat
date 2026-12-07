@@ -28,6 +28,7 @@ typedef struct {
     float clear_min_nose_m, clear_min_tail_m;
 } AgrTuning;
 
+// Trust constants, deliberately not config params: none has a tuning story.
 #define AGR_VALID_WINDOW 64
 #define AGR_VALID_ON 0.50f
 #define AGR_VALID_OFF 0.30f

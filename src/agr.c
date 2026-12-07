@@ -110,8 +110,8 @@ void agr_configure(AGR *agr, const RefloatConfig *config, float frequency) {
         clear_min_tail_cm > 0.0f ? (clear_min_tail_cm < 30.0f ? clear_min_tail_cm : 30.0f) : 0.0f;
     agr->tuning.clear_min_tail_m = clear_min_tail_cm * 0.01f;
 
-    // The calibration outputs and mount angles test isfinite so NaN lands inert (on zero, or
-    // on the CAD mount), never on a clamp bound, which is itself an active, wrong value.
+    // zero, gain, sum_ref and the mount angles test isfinite so NaN lands inert (on zero, or on
+    // the CAD mount), never on a clamp bound, which is itself an active, wrong value.
     float zero_mm = config->agr_cal_zero_mm;
     float zero_mm_c = isfinite(zero_mm)
         ? (zero_mm > -500.0f ? (zero_mm < 500.0f ? zero_mm : 500.0f) : -500.0f)
@@ -128,6 +128,9 @@ void agr_configure(AGR *agr, const RefloatConfig *config, float frequency) {
         : 0.0f;
     agr->cal.sum_ref_m = sum_ref_mm_c * 0.001f;
 
+    // An uncalibrated board never tracks: with zero gain q is zero and the grade is raw deck
+    // pitch. The calibration bit holds trust off, and a zero sum_ref beside it keeps the pair
+    // gate refusing too.
     if (agr->cal.gain_deg_per_m <= 0.0f) {
         agr->cal.sum_ref_m = 0.0f;
     }
@@ -198,6 +201,8 @@ bool agr_handle_can_frame(AGR *agr, uint16_t sid_offset, const uint8_t *data, ui
 }
 
 // The byte layout retypes esp_tof's canproto_pack_health.
+// Diagnostics only: the control response is the same whether the node or its sensor is down,
+// so nothing in the control path reads these mirrors.
 void agr_handle_health_frame(AGR *agr, bool nose, const uint8_t *data, uint8_t len) {
     if (len < 7) {
         return;
@@ -265,6 +270,8 @@ static float odometry_delta_m(AGR *agr, const MotorData *motor) {
     return fabsf(dd);
 }
 
+// Each candidate lag reads through the same ring and interpolation the ride path reads at its
+// one configured lag, so the scan validates the live mechanism, not a copy.
 static void cal_feed_tick(AGR *agr, float dt) {
     if (dt <= 0.0f) {
         return;
@@ -313,8 +320,6 @@ void agr_update(AGR *agr, const MotorData *motor, const IMU *imu, const Time *ti
     agr->c_tail_m = agr_clearance_m(agr->r_tail_m, agr->cal.theta_tail_rad, geom_q_deg, false);
 
     float ds_m = odometry_delta_m(agr, motor);
-    // With zero gain q is zero and the grade is raw deck pitch, so the calibration bit alone
-    // must hold tracking off: the pair gate would refuse only after its trip distance.
     agr_ptrust_update(
         &agr->trust, link_nose, link_tail, agr->cal.gain_deg_per_m > 0.0f, agr->sum_resid_m, ds_m
     );
