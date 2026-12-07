@@ -135,7 +135,8 @@ void agr_configure(AGR *agr, const RefloatConfig *config, float frequency) {
     // 20 degrees is the CAD mount: it clears a 25 % descent at the nose-down limit with a
     // tenfold return margin on dark ground and re-acquires from a full fade there, while the
     // ratchet's clearance floor stays readable above the blind zone. Against 13 degrees it
-    // costs 37 ms of lead at 15 mph.
+    // costs 37 ms of lead at 15 mph. The 20.0f fallbacks retype settings.xml's
+    // agr_mount_angle_*_deg default, which the host suite cannot read.
     float angle_nose = config->agr_mount_angle_nose_deg;
     float angle_nose_c = isfinite(angle_nose)
         ? (angle_nose > 5.0f ? (angle_nose < 45.0f ? angle_nose : 45.0f) : 5.0f)
